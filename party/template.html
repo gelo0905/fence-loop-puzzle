@@ -138,9 +138,9 @@ function prizeFor(P) {
   if (P.N === 7 && P.diff === 'easy') return { tag: 'Prize: $5.00', winner: true,
     text: 'The first player to solve this board wins $5.00.' };
   if (P.N === 7) return { tag: 'Prize: a chance to win $50.00', winner: true,
-    text: 'The first four players to solve any of the 7×7 Normal or Hard boards each get a chance to win $50.00.' };
+    text: 'The first four players to solve a board from #10 to #20 (the 7×7 Normal and Hard boards, plus the 10×10 board) will compete for $50.00.' };
   return { tag: 'Prize: $20.00, plus a chance at $50.00', winner: true,
-    text: 'The first player to solve this board wins $20.00. If you were also one of the first four players to solve a 7×7 Normal or Hard board, you get an extra chance to win $50.00.' };
+    text: 'The first player to solve this board wins $20.00. This board also counts toward the $50.00 prize: if you are one of the first four players to solve a board from #10 to #20 (the 7×7 Normal and Hard boards, plus this one), you will also compete for $50.00.' };
 }
 const PARTY = location.hash.length > 1 ? (decodePuzzle(location.hash) || 'bad') : null;
 const SAVE_KEY = PARTY && PARTY !== 'bad' ? 'slither:' + location.hash : null;
