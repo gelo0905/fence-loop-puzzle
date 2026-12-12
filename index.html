@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2a1f">
+<title>Fence Loop Puzzle</title>
+<style>
+  :root { --bg:#1d2a1f; --panel:#26382a; --text:#eef0e6; --accent:#d9a441; --red:#c8372d; }
+  * { box-sizing: border-box; }
+  html, body { touch-action: manipulation; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text);
+         display:flex; flex-direction:column; align-items:center; padding:16px 8px 28px; gap:10px;
+         -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color: transparent; }
+  h1 { margin:0; font-size:26px; letter-spacing:1px; text-align:center; }
+  h1 span { color:var(--accent); }
+  #sub { margin-top:-6px; opacity:.75; font-size:14px; }
+  .bar { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  button, select { font:inherit; padding:8px 13px; border-radius:9px; border:1px solid #4d6b50; background:var(--panel); color:var(--text); cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#2a1d05; border-color:var(--accent); font-weight:600; }
+  #stats { font-size:15px; display:flex; gap:18px; flex-wrap:wrap; justify-content:center; font-variant-numeric:tabular-nums; }
+  #msg { min-height:22px; font-weight:600; color:var(--accent); text-align:center; padding:0 6px; }
+  canvas { background:#14201a; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.45); touch-action:none; -webkit-touch-callout:none; }
+  details { max-width:640px; width:100%; background:var(--panel); padding:10px 16px; border-radius:10px; line-height:1.5; font-size:14px; }
+  summary { cursor:pointer; font-weight:600; }
+  kbd { background:#14201a; padding:1px 6px; border-radius:4px; border:1px solid #4d6b50; font-size:12px; }
+  .party-only { display:none; }
+  body.party .party-only { display:revert; }
+  body.party .random-only { display:none; }
+  #win { position:fixed; inset:0; background:rgba(8,14,10,.78); display:none; align-items:center; justify-content:center; padding:20px; z-index:10; }
+  #win.show { display:flex; }
+  #win .card { background:linear-gradient(160deg,#2f4a33,#1f3224); border:2px solid var(--accent); border-radius:18px; padding:26px 28px; text-align:center; max-width:360px; width:100%;
+               box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  #win .big { font-size:54px; line-height:1; }
+  #win h2 { margin:10px 0 4px; font-size:26px; }
+  #win .time { font-size:44px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; margin:6px 0; }
+  #win .meta { opacity:.85; margin-bottom:6px; }
+  #win .host { margin:14px 0 18px; font-weight:600; color:#ffd8d3; }
+  #err { display:none; max-width:420px; text-align:center; background:var(--panel); padding:16px; border-radius:12px; border:1px solid var(--red); }
+</style>
+</head>
+<body>
+<h1 id="title">Fence Loop <span>Puzzle</span></h1>
+<div id="sub" class="party-only"></div>
+
+<div class="bar random-only">
+  <select id="size">
+    <option value="5">5×5</option>
+    <option value="7" selected>7×7</option>
+    <option value="10">10×10</option>
+  </select>
+  <select id="diff">
+    <option value="easy">Easy</option>
+    <option value="normal" selected>Normal</option>
+    <option value="hard">Hard</option>
+  </select>
+  <button id="newBtn" class="primary">New Puzzle</button>
+</div>
+
+<div id="stats">
+  <div>⏱ <b id="time">0:00</b></div>
+  <div>Hints: <b id="hints">0</b></div>
+  <div>Checks: <b id="checks">0</b></div>
+</div>
+<div id="msg"></div>
+<div id="err"></div>
+
+<canvas id="c"></canvas>
+
+<div class="bar">
+  <button id="undoBtn">↶ Undo</button>
+  <button id="checkBtn">Check Mistakes</button>
+  <button id="hintBtn">Hint</button>
+  <button id="resetBtn">Reset</button>
+</div>
+
+<details id="help">
+  <summary>How to play</summary>
+  <ul>
+    <li>Draw <b>one closed loop</b> (the fence) along the grid lines. It can't cross itself, branch, or touch itself at a corner.</li>
+    <li>A number tells you how many of that cell's 4 sides the loop uses. Cells with no number can have any count.</li>
+    <li>Every puzzle has <b>exactly one</b> solution, and you can find it without guessing.</li>
+    <li><b>On a phone:</b> tap a line once to draw fence, again for ✕ (definitely no fence), and again to clear it. You can drag to draw several lines at once.</li>
+    <li><b>With a mouse:</b> click or drag to draw fence, and right-click or right-drag for ✕.</li>
+    <li>Tap the middle of a cell to shade it as <span style="color:#8fd17e">inside</span> / <span style="color:#d8b98a">outside</span> (only a note for you).</li>
+    <li>Numbers turn grey when they're satisfied and red when they have too many sides. You win as soon as the loop is right.</li>
+  </ul>
+  <p class="random-only">Keys: <kbd>N</kbd> new · <kbd>Z</kbd> / <kbd>⌘Z</kbd> undo · <kbd>H</kbd> hint</p>
+  <p class="party-only">Your progress is saved on this phone, so it's fine to lock the screen or reload the page.</p>
+</details>
+
+<div id="win"><div class="card">
+  <div class="big">🎄🐑</div>
+  <h2 id="winTitle">Solved!</h2>
+  <div class="time" id="winTime">0:00</div>
+  <div class="meta" id="winMeta"></div>
+  <div class="host party-only">Show this screen to the host 🎅</div>
+  <button class="primary" id="winClose">View board</button>
+</div></div>
+
+<script>
+// ===================== ENGINE START =====================
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+const rnd = n => Math.floor(Math.random() * n);
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// Grid topology: edges are indexed; H edges first (top side of row y), then V edges (left side of col x)
+function makeTopo(N) {
+  const HC = (N + 1) * N, E = 2 * N * (N + 1), VN = N + 1;
+  const h = (x, y) => y * N + x, v = (x, y) => HC + y * VN + x;
+  const cellE = [], vertE = [], edgeV = [], between = new Map();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) cellE.push([h(x, y), h(x, y + 1), v(x, y), v(x + 1, y)]);
+  for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) {
+    const a = [];
+    if (x > 0) a.push(h(x - 1, y)); if (x < N) a.push(h(x, y));
+    if (y > 0) a.push(v(x, y - 1)); if (y < N) a.push(v(x, y));
+    vertE.push(a);
+  }
+  for (let y = 0; y <= N; y++) for (let x = 0; x < N; x++) edgeV[h(x, y)] = [y * VN + x, y * VN + x + 1];
+  for (let y = 0; y < N; y++) for (let x = 0; x <= N; x++) edgeV[v(x, y)] = [y * VN + x, (y + 1) * VN + x];
+  edgeV.forEach(([a, b], e) => { between.set(a * 4096 + b, e); between.set(b * 4096 + a, e); });
+  return { N, HC, E, VN, h, v, cellE, vertE, edgeV, between };
+}
+
+// Random simply-connected region whose boundary is a single non-self-touching loop
+function makeRegion(N) {
+  const R = Array.from({length: N}, () => Array(N).fill(false));
+  const inR = (x, y) => x >= 0 && y >= 0 && x < N && y < N && R[y][x];
+  const valid = () => {
+    const M = N + 2, seen = new Uint8Array(M * M), stack = [0];
+    seen[0] = 1; let reach = 0, rc = 0;
+    while (stack.length) {
+      const k = stack.pop(); reach++;
+      const x = k % M - 1, y = Math.floor(k / M) - 1;
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < -1 || ny < -1 || nx > N || ny > N || inR(nx, ny)) continue;
+        const nk = (ny + 1) * M + nx + 1;
+        if (!seen[nk]) { seen[nk] = 1; stack.push(nk); }
+      }
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (R[y][x]) rc++;
+    if (reach !== M * M - rc) return false;             // no holes
+    for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) {   // no corner-touching
+      const a = inR(x-1, y-1), b = inR(x, y-1), c = inR(x-1, y), d = inR(x, y);
+      if (a === d && b === c && a !== b) return false;
+    }
+    return true;
+  };
+  const target = Math.floor(N * N * (0.42 + Math.random() * 0.14));
+  R[1 + rnd(N - 2)][1 + rnd(N - 2)] = true;
+  let size = 1, tries = 0;
+  while (size < target && tries++ < 4000) {
+    const frontier = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (R[y][x]) continue;
+      let nb = 0;
+      for (const [dx, dy] of DIRS) if (inR(x + dx, y + dy)) nb++;
+      if (nb) for (let w = 0; w < (nb === 1 ? 3 : 1); w++) frontier.push([x, y]); // bias toward twisty loops
+    }
+    if (!frontier.length) break;
+    const [x, y] = frontier[rnd(frontier.length)];
+    R[y][x] = true;
+    if (valid()) size++; else R[y][x] = false;
+  }
+  return R;
+}
+
+// ---- Solver: constraint propagation + backtracking; counts solutions up to `limit` ----
+// state: Int8Array, -1 unknown, 0 off, 1 on. Returns false on contradiction.
+function propagate(s, T, clueCells, clues) {
+  const { cellE, vertE } = T;
+  for (;;) {
+    let changed = false;
+    for (const c of clueCells) {
+      const k = clues[c], es = cellE[c]; let on = 0, unk = 0;
+      for (const e of es) { if (s[e] === 1) on++; else if (s[e] < 0) unk++; }
+      if (on > k || on + unk < k) return false;
+      if (unk && (on === k || on + unk === k)) {
+        const val = on === k ? 0 : 1;
+        for (const e of es) if (s[e] < 0) s[e] = val;
+        changed = true;
+      }
+    }
+    for (const es of vertE) {
+      let on = 0, unk = 0;
+      for (const e of es) { if (s[e] === 1) on++; else if (s[e] < 0) unk++; }
+      if (on > 2 || (on === 1 && unk === 0)) return false;
+      if (!unk) continue;
+      const val = on === 2 ? 0 : (unk === 1 ? (on === 1 ? 1 : 0) : -1);
+      if (val >= 0) { for (const e of es) if (s[e] < 0) s[e] = val; changed = true; }
+    }
+    if (changed) continue;
+    const r = loopStep(s, T, clueCells, clues);
+    if (r === 0) return false;
+    if (r === 1) return true;
+  }
+}
+
+// Loop-structure reasoning. 0 = contradiction, 1 = no change, 2 = changed
+function loopStep(s, T, clueCells, clues) {
+  const { E, edgeV, vertE, between, cellE } = T;
+  let totalOn = 0;
+  for (let e = 0; e < E; e++) if (s[e] === 1) totalOn++;
+  if (!totalOn) return 1;
+  const seen = new Uint8Array(E), ends = [];
+  const nextEdge = (vtx, from) => { for (const f of vertE[vtx]) if (s[f] === 1 && f !== from) return f; return -1; };
+  let pathEdges = 0;
+  for (let vtx = 0; vtx < vertE.length; vtx++) {
+    const first = nextEdge(vtx, -1);
+    if (first < 0 || seen[first] || nextEdge(vtx, first) >= 0) continue; // only start at degree-1 vertices
+    let cur = vtx, e = first;
+    for (;;) {
+      seen[e] = 1; pathEdges++;
+      const [a, b] = edgeV[e], nxt = a === cur ? b : a, ne = nextEdge(nxt, e);
+      if (ne < 0) { ends.push([vtx, nxt]); break; }
+      cur = nxt; e = ne;
+    }
+  }
+  if (pathEdges < totalOn) {
+    // a closed loop exists: it must be the only fence and satisfy every clue
+    if (ends.length) return 0;
+    let e0 = 0; while (s[e0] !== 1) e0++;
+    let len = 0, cur = edgeV[e0][0], e = e0;
+    do { len++; const [a, b] = edgeV[e], nxt = a === cur ? b : a; cur = nxt; e = nextEdge(nxt, e); } while (e !== e0);
+    if (len < totalOn) return 0;
+    for (const c of clueCells) { let on = 0; for (const f of cellE[c]) if (s[f] === 1) on++; if (on !== clues[c]) return 0; }
+    let ch = false;
+    for (let f = 0; f < E; f++) if (s[f] < 0) { s[f] = 0; ch = true; }
+    return ch ? 2 : 1;
+  }
+  if (ends.length > 1) { // closing any one path would make a premature small loop
+    let ch = false;
+    for (const [a, b] of ends) { const e = between.get(a * 4096 + b); if (e !== undefined && s[e] < 0) { s[e] = 0; ch = true; } }
+    if (ch) return 2;
+  }
+  return 1;
+}
+
+function pickEdge(s, T) {
+  for (const es of T.vertE) {           // extend a loose end first
+    let on = 0, u = -1;
+    for (const e of es) { if (s[e] === 1) on++; else if (s[e] < 0) u = e; }
+    if (on === 1 && u >= 0) return u;
+  }
+  for (let e = 0; e < T.E; e++) if (s[e] < 0) return e;
+  return -1;
+}
+
+// returns number of solutions (capped at limit), or -1 if search gave up
+function countSolutions(T, clues, limit = 2, nodeLimit = 30000) {
+  const clueCells = [];
+  clues.forEach((k, i) => { if (k >= 0) clueCells.push(i); });
+  let sols = 0, nodes = 0, aborted = false;
+  const rec = s => {
+    if (sols >= limit || aborted) return;
+    if (++nodes > nodeLimit) { aborted = true; return; }
+    if (!propagate(s, T, clueCells, clues)) return;
+    const e = pickEdge(s, T);
+    if (e < 0) { if (s.indexOf(1) >= 0) sols++; return; }
+    for (const val of [1, 0]) { const t = s.slice(); t[e] = val; rec(t); }
+  };
+  rec(new Int8Array(T.E).fill(-1));
+  return aborted ? -1 : sols;
+}
+
+function makePuzzle(N, diff) {
+  const T = makeTopo(N);
+  for (;;) {
+    const R = makeRegion(N);
+    const inR = (x, y) => x >= 0 && y >= 0 && x < N && y < N && R[y][x];
+    const sol = new Int8Array(T.E);
+    for (let y = 0; y <= N; y++) for (let x = 0; x < N; x++) sol[T.h(x, y)] = +(inR(x, y - 1) !== inR(x, y));
+    for (let y = 0; y < N; y++) for (let x = 0; x <= N; x++) sol[T.v(x, y)] = +(inR(x - 1, y) !== inR(x, y));
+    const clues = T.cellE.map(es => es.reduce((a, e) => a + sol[e], 0));
+    if (countSolutions(T, clues) !== 1) continue;
+    const keepFrac = { easy: 0.55, normal: 0.42, hard: 0 }[diff];
+    const minClues = Math.ceil(N * N * keepFrac);
+    // Remove clues one at a time while the solution stays unique. Checks that are too
+    // expensive count as "not unique" (clue kept), and a time budget keeps generation snappy.
+    let n = N * N;
+    const deadline = Date.now() + 2500;
+    for (const c of shuffle([...clues.keys()])) {
+      if (n <= minClues || Date.now() > deadline) break;
+      const k = clues[c]; clues[c] = -1;
+      if (countSolutions(T, clues, 2, 4000) === 1) n--; else clues[c] = k;
+    }
+    return { T, N, sol, clues, region: R };
+  }
+}
+
+// ---- Puzzle links: everything a puzzle needs lives in the URL hash ----
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function encodePuzzle(num, diff, P) {
+  const c = P.clues.map(k => k < 0 ? '.' : k).join('');
+  let s = '';
+  for (let i = 0; i < P.T.E; i += 6) {
+    let v = 0;
+    for (let j = 0; j < 6 && i + j < P.T.E; j++) v |= (P.sol[i + j] ? 1 : 0) << j;
+    s += B64[v];
+  }
+  return `n=${num}&d=${diff}&g=${P.N}&c=${c}&s=${s}`;
+}
+
+function regionFromSol(T, sol) {
+  // cells reachable from outside the grid without crossing fence are outside
+  const N = T.N, out = new Uint8Array(N * N), st = [];
+  const push = (x, y) => { if (!out[y * N + x]) { out[y * N + x] = 1; st.push([x, y]); } };
+  for (let i = 0; i < N; i++) {
+    if (!sol[T.h(i, 0)]) push(i, 0);
+    if (!sol[T.h(i, N)]) push(i, N - 1);
+    if (!sol[T.v(0, i)]) push(0, i);
+    if (!sol[T.v(N, i)]) push(N - 1, i);
+  }
+  while (st.length) {
+    const [x, y] = st.pop();
+    if (x + 1 < N && !sol[T.v(x + 1, y)]) push(x + 1, y);
+    if (x > 0 && !sol[T.v(x, y)]) push(x - 1, y);
+    if (y + 1 < N && !sol[T.h(x, y + 1)]) push(x, y + 1);
+    if (y > 0 && !sol[T.h(x, y)]) push(x, y - 1);
+  }
+  return Array.from({length: N}, (_, y) => Array.from({length: N}, (_, x) => !out[y * N + x]));
+}
+
+function decodePuzzle(str) {
+  const q = {};
+  String(str).replace(/^#/, '').split('&').forEach(kv => { const i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+  const N = +q.g;
+  if (!(N >= 3 && N <= 15) || !q.c || q.c.length !== N * N || !q.s) return null;
+  const T = makeTopo(N);
+  const clues = q.c.split('').map(ch => ch === '.' ? -1 : +ch);
+  if (clues.some(k => !(k >= -1 && k <= 4))) return null;
+  const sol = new Int8Array(T.E);
+  for (let i = 0; i < T.E; i++) {
+    const v = B64.indexOf(q.s[Math.floor(i / 6)]);
+    if (v < 0) return null;
+    sol[i] = (v >> (i % 6)) & 1;
+  }
+  for (let c = 0; c < N * N; c++)
+    if (clues[c] >= 0 && T.cellE[c].reduce((a, e) => a + sol[e], 0) !== clues[c]) return null;
+  return { T, N, sol, clues, region: regionFromSol(T, sol), num: q.n || '?', diff: q.d || '' };
+}
+
+// ===================== ENGINE END =====================
+
+// ---------- Game state ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const DIFF_NAME = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const PARTY = location.hash.length > 1 ? (decodePuzzle(location.hash) || 'bad') : null;
+const SAVE_KEY = PARTY && PARTY !== 'bad' ? 'slither:' + location.hash : null;
+
+let P = null, ps, shade, undoStack, stroke = null, painting = null;
+let hover = null, won = false, hints = 0, checks = 0, startT = 0, endT = 0, flash = new Map();
+let S = 50, PAD = 24, touchMode = false;
+
+function freshState() {
+  ps = new Int8Array(P.T.E);            // 0 none, 1 fence, 2 cross
+  shade = new Int8Array(P.N * P.N);
+  undoStack = []; won = false; hints = 0; checks = 0; flash.clear();
+  startT = Date.now(); endT = 0;
+}
+
+function save() {
+  if (!SAVE_KEY) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      ps: Array.from(ps), shade: Array.from(shade), undo: undoStack.slice(-200),
+      startT, endT, hints, checks, won }));
+  } catch (e) { /* storage full or private mode: play on without saving */ }
+}
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d || d.ps.length !== P.T.E || d.shade.length !== P.N * P.N) return false;
+    ps = Int8Array.from(d.ps); shade = Int8Array.from(d.shade); undoStack = d.undo || [];
+    startT = d.startT; endT = d.endT; hints = d.hints; checks = d.checks || 0; won = d.won;
+    return true;
+  } catch (e) { return false; }
+}
+
+function startParty() {
+  document.body.classList.add('party');
+  if (PARTY === 'bad') {
+    $('err').style.display = 'block';
+    $('err').innerHTML = 'This puzzle link looks broken. Try scanning the QR code again.<br><br><a href="' +
+      location.pathname + '" style="color:#d9a441">Play a random puzzle instead</a>';
+    cv.style.display = 'none';
+    return;
+  }
+  P = PARTY;
+  document.title = `Puzzle #${P.num} · Fence Loop Puzzle`;
+  $('title').innerHTML = `🎄 Puzzle <span>#${P.num}</span>`;
+  $('sub').textContent = `Fence Loop Puzzle · ${P.N}×${P.N}${P.diff ? ' · ' + (DIFF_NAME[P.diff] || P.diff) : ''}`;
+  if (!load()) { freshState(); save(); $('help').open = true; }
+  $('msg').textContent = won ? '' : 'Draw one closed loop. The numbers count fence sides.';
+  resize(); updateStats();
+  if (won) showWin();
+}
+
+function newGame() {
+  $('msg').textContent = 'Generating puzzle…';
+  setTimeout(() => {
+    P = makePuzzle(+$('size').value, $('diff').value);
+    freshState();
+    $('msg').textContent = `${P.clues.filter(k => k >= 0).length} clues. Draw one closed loop.`;
+    resize(); updateStats();
+  }, 30);
+}
+
+function setEdge(e, val) {
+  if (ps[e] === val) return;
+  stroke.push([e, ps[e]]);
+  ps[e] = val;
+}
+
+function endStroke() {
+  if (stroke && stroke.length) { undoStack.push(stroke); checkWin(); save(); }
+  stroke = null; painting = null;
+}
+
+function undo() {
+  if (won || !P || !undoStack.length) return;
+  for (const [e, old] of undoStack.pop().reverse()) ps[e] = old;
+  save(); draw();
+}
+
+function reset() {
+  if (won || !P) return;
+  if (!confirm('Clear the whole board? (The timer keeps running.)')) return;
+  stroke = [];
+  for (let e = 0; e < P.T.E; e++) setEdge(e, 0);
+  endStroke(); shade.fill(0); save(); draw();
+}
+
+function checkWin() {
+  for (let e = 0; e < P.T.E; e++) if ((ps[e] === 1) !== (P.sol[e] === 1)) return;
+  won = true; endT = Date.now();
+  for (let e = 0; e < P.T.E; e++) if (ps[e] === 2) ps[e] = 0;   // tidy up crosses
+  $('msg').textContent = `🐑 Solved in ${fmt(endT - startT)}!`;
+  save(); updateStats(); showWin();
+}
+
+function showWin() {
+  $('winTitle').textContent = PARTY ? `Puzzle #${P.num} solved!` : 'Solved!';
+  $('winTime').textContent = fmt(endT - startT);
+  const bits = [];
+  bits.push(hints ? `${hints} hint${hints > 1 ? 's' : ''}` : 'no hints');
+  bits.push(checks ? `${checks} check${checks > 1 ? 's' : ''}` : 'no checks');
+  $('winMeta').textContent = bits.join(' · ');
+  $('win').classList.add('show');
+}
+
+function mistakes() {
+  const bad = [];
+  for (let e = 0; e < P.T.E; e++) if ((ps[e] === 1 && !P.sol[e]) || (ps[e] === 2 && P.sol[e])) bad.push(e);
+  return bad;
+}
+
+function checkMistakes() {
+  if (won || !P) return;
+  checks++;
+  const bad = mistakes(), until = Date.now() + 1800;
+  bad.forEach(e => flash.set(e, ['#ff3b30', until]));
+  $('msg').textContent = bad.length ? `✗ ${bad.length} wrong mark${bad.length > 1 ? 's' : ''} (flashing red).` : '✓ No mistakes so far.';
+  save(); updateStats(); animate();
+}
+
+function hint() {
+  if (won || !P) return;
+  let cands = mistakes();
+  if (!cands.length) for (let e = 0; e < P.T.E; e++) if (P.sol[e] && ps[e] !== 1) cands.push(e);
+  if (!cands.length) return;
+  const e = cands[rnd(cands.length)];
+  hints++; flash.set(e, ['#ffd54a', Date.now() + 1500]);
+  stroke = []; setEdge(e, P.sol[e] ? 1 : 2);
+  endStroke(); updateStats(); animate();
+}
+
+const fmt = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(s % 60).padStart(2, '0')}`;
+};
+function updateStats() {
+  if (!P) return;
+  $('time').textContent = fmt((endT || Date.now()) - startT);
+  $('hints').textContent = hints;
+  $('checks').textContent = checks;
+  draw();
+}
+setInterval(() => { if (P && !won) $('time').textContent = fmt(Date.now() - startT); }, 500);
+
+function animate() {
+  draw();
+  const now = Date.now();
+  for (const [e, [, t]] of flash) if (t < now) flash.delete(e);
+  if (flash.size) requestAnimationFrame(animate); else draw();
+}
+
+// ---------- Input ----------
+function hitTest(evt) {
+  if (!P) return null;
+  const N = P.N, r = cv.getBoundingClientRect();
+  const gx = (evt.clientX - r.left - PAD) / S, gy = (evt.clientY - r.top - PAD) / S;
+  const fx = Math.floor(gx), fy = Math.floor(gy), rx = Math.round(gx), ry = Math.round(gy);
+  const dx = Math.abs(gx - rx), dy = Math.abs(gy - ry), Tt = touchMode ? 0.34 : 0.24;
+  const hOk = dy < Tt && fx >= 0 && fx < N && ry >= 0 && ry <= N;
+  const vOk = dx < Tt && fy >= 0 && fy < N && rx >= 0 && rx <= N;
+  if (hOk && (!vOk || dy <= dx)) return { t: 'e', e: P.T.h(fx, ry) };
+  if (vOk) return { t: 'e', e: P.T.v(rx, fy) };
+  if (fx >= 0 && fy >= 0 && fx < N && fy < N) return { t: 'c', c: fy * N + fx };
+  return null;
+}
+
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  touchMode = e.pointerType !== 'mouse';
+  if (won || !P) return;
+  const hit = hitTest(e); if (!hit) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  if (hit.t === 'c') { shade[hit.c] = (shade[hit.c] + 1) % 3; save(); draw(); return; }
+  const cur = ps[hit.e];
+  if (touchMode) painting = (cur + 1) % 3;                        // tap cycles: none → fence → ✕ → none
+  else painting = e.button === 2 ? (cur === 2 ? 0 : 2) : (cur === 1 ? 0 : 1);
+  stroke = []; setEdge(hit.e, painting); draw();
+});
+cv.addEventListener('pointermove', e => {
+  hover = e.pointerType === 'mouse' ? hitTest(e) : null;
+  if (painting !== null) { const h = hitTest(e); if (h && h.t === 'e') setEdge(h.e, painting); }
+  draw();
+});
+cv.addEventListener('pointerup', endStroke);
+cv.addEventListener('pointercancel', endStroke);
+cv.addEventListener('pointerleave', () => { hover = null; draw(); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+$('newBtn').onclick = newGame;
+$('undoBtn').onclick = undo;
+$('resetBtn').onclick = reset;
+$('checkBtn').onclick = checkMistakes;
+$('hintBtn').onclick = hint;
+$('winClose').onclick = () => $('win').classList.remove('show');
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'z') { e.preventDefault(); undo(); }
+  else if (k === 'n' && !e.metaKey && !e.ctrlKey && !PARTY) newGame();
+  else if (k === 'h') hint();
+});
+window.addEventListener('resize', resize);
+window.addEventListener('hashchange', () => location.reload());
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+// ---------- Rendering ----------
+function resize() {
+  if (!P) return;
+  const avail = Math.min(window.innerWidth, 760) - 16;
+  PAD = avail < 480 ? 14 : 24;
+  S = Math.floor(Math.min(64, (avail - PAD * 2) / P.N));
+  const px = P.N * S + PAD * 2, dpr = window.devicePixelRatio || 1;
+  cv.style.width = cv.style.height = px + 'px';
+  cv.width = cv.height = Math.round(px * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function draw() {
+  if (!P) return;
+  const { N, T, clues } = P, W = N * S + PAD * 2, now = Date.now();
+  ctx.fillStyle = '#14201a'; ctx.fillRect(0, 0, W, W);
+
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const c = y * N + x, px = PAD + x * S, py = PAD + y * S;
+    ctx.fillStyle = won && P.region[y][x] ? ((x + y) % 2 ? '#7fb36a' : '#86ba70') : ((x + y) % 2 ? '#ece6cf' : '#f2ecd7');
+    ctx.fillRect(px, py, S, S);
+    if (!won && shade[c] === 1) { ctx.fillStyle = 'rgba(110,190,90,.45)'; ctx.fillRect(px, py, S, S); }
+    if (!won && shade[c] === 2) { ctx.fillStyle = 'rgba(190,150,95,.45)'; ctx.fillRect(px, py, S, S); }
+    if (hover && hover.t === 'c' && hover.c === c && !won) { ctx.fillStyle = 'rgba(0,0,0,.06)'; ctx.fillRect(px, py, S, S); }
+    if (clues[c] >= 0) {
+      const k = clues[c], have = T.cellE[c].reduce((a, e) => a + (ps[e] === 1), 0);
+      ctx.fillStyle = have > k ? '#d8261b' : have === k ? 'rgba(40,40,30,.3)' : '#2b2a22';
+      ctx.font = `600 ${Math.floor(S * 0.5)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(k, px + S / 2, py + S / 2 + 1);
+    }
+  }
+
+  const coords = e => {
+    const [a, b] = T.edgeV[e];
+    return [PAD + (a % T.VN) * S, PAD + Math.floor(a / T.VN) * S, PAD + (b % T.VN) * S, PAD + Math.floor(b / T.VN) * S];
+  };
+  const line = (e, color, w) => {
+    const [ax, ay, bx, by] = coords(e);
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  };
+  for (let e = 0; e < T.E; e++) {
+    const fl = flash.get(e);
+    if (fl && fl[1] > now) line(e, fl[0], Math.max(8, S * 0.18));
+    if (ps[e] === 1) {
+      line(e, won ? '#6b3f17' : '#8b5a2b', Math.max(5, S * 0.12));
+      line(e, 'rgba(255,220,160,.4)', 1.5);
+    } else if (ps[e] === 2) {
+      const [ax, ay, bx, by] = coords(e), mx = (ax + bx) / 2, my = (ay + by) / 2, r = Math.max(3, S * 0.08);
+      ctx.strokeStyle = 'rgba(120,110,90,.8)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(mx - r, my - r); ctx.lineTo(mx + r, my + r); ctx.moveTo(mx + r, my - r); ctx.lineTo(mx - r, my + r); ctx.stroke();
+    }
+    if (hover && hover.t === 'e' && hover.e === e && !won) line(e, 'rgba(217,164,65,.75)', 4);
+  }
+
+  for (let vtx = 0; vtx < T.vertE.length; vtx++) {
+    const fenced = T.vertE[vtx].some(e => ps[e] === 1);
+    ctx.fillStyle = fenced ? '#5e3a17' : '#3a3a30';
+    ctx.beginPath();
+    ctx.arc(PAD + (vtx % T.VN) * S, PAD + Math.floor(vtx / T.VN) * S, fenced ? Math.max(3.5, S * 0.085) : 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (won) {
+    ctx.font = `${Math.floor(S * 0.42)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
+      if (P.region[y][x] && clues[y * N + x] < 0 && (x * 7 + y * 13) % 4 === 0) ctx.fillText('🐑', PAD + x * S + S / 2, PAD + y * S + S / 2);
+  }
+}
+
+if (PARTY) startParty(); else newGame();
+</script>
+</body>
+</html>
