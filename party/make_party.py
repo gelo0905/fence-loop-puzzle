@@ -3,7 +3,9 @@
 
   python3 make_party.py build                 # assemble ../index.html from template + engine + codec
   python3 make_party.py generate [--force]    # create the 20 fixed puzzles -> puzzles.json
-  python3 make_party.py sheet --base URL      # printable QR sheet -> qr-sheet.html (needs .venv with segno)
+  python3 make_party.py sheet --base URL      # printable how-to page + QR sheet -> qr-sheet.html (needs .venv with segno)
+
+The how-to page uses its own example boards (examples.json, created on first run), never the party puzzles.
 
 Puzzles are generated once and kept in puzzles.json, so the printed QR codes never change
 unless you run `generate --force`.
@@ -43,6 +45,160 @@ def build():
     print('wrote index.html')
 
 
+def run_jxa(script):
+    """Run JavaScript with macOS's built-in engine (no Node needed) and return its result."""
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
+        f.write(script)
+    try:
+        res = subprocess.run(['osascript', '-l', 'JavaScript', f.name], capture_output=True, text=True, timeout=900)
+    finally:
+        os.unlink(f.name)
+    if res.returncode:
+        sys.exit(res.stderr)
+    return res.stdout
+
+
+def ensure_examples():
+    """Two teaching boards for the how-to page, kept separate from the party puzzles."""
+    if os.path.exists(P('examples.json')):
+        return json.load(open(P('examples.json')))
+    party = {p['code'].split('&c=')[1].split('&')[0] for p in json.load(open(P('puzzles.json')))}
+    script = '(function(){' + engine_js() + '''
+      const party = new Set(%s), out = [];
+      for (const [N, diff] of [[4, 'easy'], [5, 'normal']]) {
+        for (;;) {
+          const P = makePuzzle(N, diff);
+          const c = P.clues.map(k => k < 0 ? '.' : k).join('');
+          if (party.has(c) || countSolutions(P.T, P.clues, 2, 1e7) !== 1) continue;
+          out.push({ N, clues: P.clues, sol: Array.from(P.sol), region: P.region });
+          break;
+        }
+      }
+      return JSON.stringify(out);
+    })()''' % json.dumps(sorted(party))
+    ex = json.loads(run_jxa(script))
+    with open(P('examples.json'), 'w') as f:
+        json.dump(ex, f)
+    return ex
+
+
+def board_svg(ex, solved, cell=34):
+    """Draw an example board (clues, and optionally the solved fence) as SVG."""
+    N, clues, sol, region = ex['N'], ex['clues'], ex['sol'], ex['region']
+    pad, HC = 9, (ex['N'] + 1) * ex['N']
+    W = N * cell + 2 * pad
+    h = lambda x, y: y * N + x
+    v = lambda x, y: HC + y * (N + 1) + x
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {W}">',
+         f'<rect width="{W}" height="{W}" rx="6" fill="#fff"/>']
+    for y in range(N):
+        for x in range(N):
+            fill = '#cfe6b8' if solved and region[y][x] else '#f7f3e6'
+            o.append(f'<rect x="{pad + x*cell}" y="{pad + y*cell}" width="{cell}" height="{cell}" fill="{fill}" stroke="#e4ddc6" stroke-width="0.6"/>')
+            k = clues[y * N + x]
+            if k >= 0:
+                o.append(f'<text x="{pad + x*cell + cell/2}" y="{pad + y*cell + cell/2}" font-size="{cell*0.52:.0f}" font-weight="700" '
+                         f'text-anchor="middle" dominant-baseline="central" fill="#2b2a22" font-family="system-ui, sans-serif">{k}</text>')
+    if solved:
+        segs = [(x, y, x + 1, y) for y in range(N + 1) for x in range(N) if sol[h(x, y)]]
+        segs += [(x, y, x, y + 1) for y in range(N) for x in range(N + 1) if sol[v(x, y)]]
+        for x1, y1, x2, y2 in segs:
+            o.append(f'<line x1="{pad + x1*cell}" y1="{pad + y1*cell}" x2="{pad + x2*cell}" y2="{pad + y2*cell}" '
+                     f'stroke="#8b5a2b" stroke-width="{cell*0.13:.1f}" stroke-linecap="round"/>')
+    for y in range(N + 1):
+        for x in range(N + 1):
+            o.append(f'<circle cx="{pad + x*cell}" cy="{pad + y*cell}" r="2.2" fill="#3a3a30"/>')
+    o.append('</svg>')
+    return ''.join(o)
+
+
+def mini_svg(paths, bad_points=(), ok=True, w=3, hgt=2, cell=26):
+    """Tiny rule diagram on a dot grid. paths: list of point lists (polylines)."""
+    pad = 8
+    W, H = w * cell + 2 * pad, hgt * cell + 2 * pad
+    color = '#2e7d32' if ok else '#8b5a2b'
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">']
+    for pts in paths:
+        d = ' '.join(f'{pad + x*cell},{pad + y*cell}' for x, y in pts)
+        o.append(f'<polyline points="{d}" fill="none" stroke="{color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>')
+    for y in range(hgt + 1):
+        for x in range(w + 1):
+            o.append(f'<circle cx="{pad + x*cell}" cy="{pad + y*cell}" r="2" fill="#3a3a30"/>')
+    for x, y in bad_points:
+        o.append(f'<circle cx="{pad + x*cell}" cy="{pad + y*cell}" r="7" fill="none" stroke="#d32f2f" stroke-width="2.5"/>')
+    o.append('</svg>')
+    return ''.join(o)
+
+
+def howto_page():
+    ex = ensure_examples()
+    examples = ''.join(f'''
+        <figure><div class="board">{board_svg(e, False)}</div><figcaption>Example {i+1}: the puzzle</figcaption></figure>
+        <figure><div class="board">{board_svg(e, True)}</div><figcaption>Example {i+1}: solved</figcaption></figure>'''
+                       for i, e in enumerate(ex))
+    diagrams = [
+        (True, 'One closed loop', mini_svg([[(0, 0), (2, 0), (2, 1), (3, 1), (3, 2), (0, 2), (0, 0)]])),
+        (False, 'Two separate loops', mini_svg([[(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)], [(2, 1), (3, 1), (3, 2), (2, 2), (2, 1)]], ok=False)),
+        (False, 'Branches', mini_svg([[(0, 0), (3, 0), (3, 2), (0, 2), (0, 0)], [(1, 0), (1, 2)]], [(1, 0), (1, 2)], ok=False)),
+        (False, 'Loose ends', mini_svg([[(0, 0), (3, 0), (3, 2), (1, 2)]], [(0, 0), (1, 2)], ok=False)),
+        (False, 'Touching at a corner', mini_svg([[(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)], [(1, 1), (2, 1), (2, 2), (1, 2), (1, 1)]], [(1, 1)], ok=False)),
+    ]
+    dia = ''.join(f'<figure class="mini"><div>{svg}</div><figcaption class="{"ok" if ok else "no"}">{"✓" if ok else "✗"} {label}</figcaption></figure>'
+                  for ok, label, svg in diagrams)
+    return f'''<section class="page howto">
+  <h1>🎄 How to play Fence Loop Puzzle</h1>
+  <p class="goal">Draw <b>one closed loop</b> of fence along the dotted lines. Each number tells you how many of
+  the four sides of its square are fence.</p>
+  <div class="cols">
+    <div class="box">
+      <h2>The rules</h2>
+      <ol>
+        <li>Draw a single loop that closes back on itself.</li>
+        <li>A number shows how many of its square’s 4 sides are fence. Squares without a number can have any number of fenced sides.</li>
+        <li>The loop can't cross itself, branch, or touch itself, even at a corner.</li>
+        <li>Every puzzle has exactly one solution, and you can find it with logic alone.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h2>On your phone</h2>
+      <ul>
+        <li>Scan a QR code, read the prize, then tap <b>Start puzzle</b>.</li>
+        <li>Tap a line to draw fence. Tap it again for ✕ (no fence), and a third time to clear it.</li>
+        <li>Drag your finger to draw several lines at once.</li>
+        <li>Tap the middle of a square to shade it as inside or outside.</li>
+        <li>You get <b>3 hints</b> and <b>3 mistake checks</b> per board.</li>
+        <li>When your loop is correct, show the win screen to the host.</li>
+      </ul>
+    </div>
+  </div>
+  <h2 class="center">Examples</h2>
+  <div class="examples">{examples}</div>
+  <h2 class="center">What counts as one loop</h2>
+  <div class="minis">{dia}</div>
+  <div class="cols">
+    <div class="box">
+      <h2>Tips to get started</h2>
+      <ul>
+        <li>Every dot has either 0 or 2 fence lines touching it, never 1, 3 or 4.</li>
+        <li>A <b>0</b> means none of its sides are fence, so mark all four with ✕.</li>
+        <li>A <b>3</b> in a corner of the grid always has both of its outer sides fenced.</li>
+        <li>Two squares that share a fence line are on opposite sides of the loop: one is inside, the other is outside.</li>
+      </ul>
+    </div>
+    <div class="box prizes">
+      <h2>🎁 Prizes</h2>
+      <table>
+        <tr><th>#1–3<br><small>5×5 Easy</small></th><td>Practice boards, no prize.</td></tr>
+        <tr><th>#4–9<br><small>7×7 Easy</small></th><td>$5.00 to the first player to solve each board.</td></tr>
+        <tr><th>#10–19<br><small>7×7 Normal &amp; Hard</small></th><td>The first four players to solve a board from #10 to #20 will compete for $50.00.</td></tr>
+        <tr><th>#20<br><small>10×10 Normal</small></th><td>$20.00 to the first player to solve it. It also counts toward the first four for the $50.00 prize.</td></tr>
+      </table>
+      <p class="note">Only one player can win each board: the first to show the host a correct solution.</p>
+    </div>
+  </div>
+</section>'''
+
+
 def generate(force):
     if os.path.exists(P('puzzles.json')) and not force:
         sys.exit('puzzles.json already exists (printed QR codes depend on it). Use --force to replace.')
@@ -65,15 +221,7 @@ def generate(force):
       });
       return JSON.stringify(out, null, 1);
     })()''' % json.dumps(LINEUP)
-    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
-        f.write(script)
-    try:
-        res = subprocess.run(['osascript', '-l', 'JavaScript', f.name], capture_output=True, text=True, timeout=900)
-    finally:
-        os.unlink(f.name)
-    if res.returncode:
-        sys.exit(res.stderr)
-    puzzles = json.loads(res.stdout)
+    puzzles = json.loads(run_jxa(script))
     with open(P('puzzles.json'), 'w') as f:
         json.dump(puzzles, f, indent=1)
     for p in puzzles:
@@ -102,8 +250,9 @@ def sheet(base):
     pages = [cards[i:i + 10] for i in range(0, len(cards), 10)]
     body = ''.join(f'<section class="page"><h1>🎄 Fence Loop Puzzle <small>· puzzles {i*10+1}–{i*10+len(pg)}</small></h1>'
                    f'<div class="grid">{"".join(pg)}</div>'
-                   f'<p class="rules">Draw one closed loop along the dotted grid. Each number = how many of its 4 sides are fence. '
+                   f'<p class="rules">Draw one closed loop along the dotted lines. Each number tells you how many of its square’s 4 sides are fence. '
                    f'Only the first player to solve each board wins it, so show your phone to the host as soon as you finish!</p></section>' for i, pg in enumerate(pages))
+    body = howto_page() + body
     doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fence Loop Puzzle — party QR codes</title>
 <style>
   @page {{ size: letter; margin: 0.45in; }}
@@ -114,13 +263,34 @@ def sheet(base):
   h1 {{ font-size: 22px; margin: 0 0 10px; text-align: center; }}
   h1 small {{ font-weight: 400; color: #666; font-size: 15px; }}
   .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 0; }}
-  .card {{ display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1.5px dashed #b9b9b9; height: 1.82in; }}
-  .card img {{ width: 1.55in; height: 1.55in; image-rendering: pixelated; }}
+  .card {{ display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1.5px dashed #b9b9b9; height: 1.74in; }}
+  .card img {{ width: 1.5in; height: 1.5in; image-rendering: pixelated; }}
   .num {{ font-size: 46px; font-weight: 800; color: #b3261e; line-height: 1; }}
   .kind {{ font-size: 17px; font-weight: 600; margin-top: 6px; }}
   .prize {{ font-size: 14px; font-weight: 600; color: #8a5a00; margin-top: 6px; }}
   .scan {{ font-size: 13px; color: #555; margin-top: 6px; }}
   .rules {{ text-align: center; font-size: 13px; color: #444; margin: 10px 0 0; }}
+  .howto h1 {{ font-size: 24px; margin-bottom: 4px; }}
+  .howto h2 {{ font-size: 15px; margin: 0 0 4px; color: #b3261e; }}
+  .howto h2.center {{ text-align: center; margin: 10px 0 4px; }}
+  .goal {{ text-align: center; font-size: 14px; margin: 0 0 8px; }}
+  .cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
+  .box {{ border: 1.5px solid #d8d0b8; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; line-height: 1.4; }}
+  .box ol, .box ul {{ margin: 0; padding-left: 18px; }}
+  .box li {{ margin-bottom: 2px; }}
+  .examples {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; }}
+  figure {{ margin: 0; text-align: center; }}
+  figcaption {{ font-size: 11.5px; color: #444; margin-top: 3px; }}
+  .board svg {{ width: 1.62in; height: auto; display: block; margin: 0 auto; }}
+  .minis {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 8px; }}
+  .mini svg {{ width: 1.15in; height: auto; display: block; margin: 0 auto; }}
+  .mini .ok {{ color: #2e7d32; font-weight: 700; }}
+  .mini .no {{ color: #c62828; font-weight: 700; }}
+  .prizes table {{ border-collapse: collapse; width: 100%; }}
+  .prizes th {{ text-align: left; vertical-align: top; padding: 3px 8px 3px 0; white-space: nowrap; font-size: 12.5px; }}
+  .prizes th small {{ font-weight: 400; color: #666; }}
+  .prizes td {{ padding: 3px 0; border-bottom: 1px solid #eee; }}
+  .prizes .note {{ margin: 5px 0 0; font-weight: 600; color: #8a5a00; }}
   @media print {{ body {{ background: #fff; }} .page {{ margin: 0; width: auto; }} }}
 </style></head><body>{body}</body></html>'''
     with open(P('qr-sheet.html'), 'w', encoding='utf-8') as f:
