@@ -1,4 +1,4 @@
-# Fence Loop Puzzle
+# K & K’s Fence Loop Puzzle
 
 A loop-drawing logic puzzle (Slitherlink-style) that runs in any browser, built for a Christmas party.
 

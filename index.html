@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d2a1f">
-<title>Fence Loop Puzzle</title>
+<title>K &amp; K’s Fence Loop Puzzle</title>
 <style>
   :root { --bg:#1d2a1f; --panel:#26382a; --text:#eef0e6; --accent:#d9a441; --red:#c8372d; }
   * { box-sizing: border-box; }
@@ -47,7 +47,7 @@
 </style>
 </head>
 <body>
-<h1 id="title">Fence Loop <span>Puzzle</span></h1>
+<h1 id="title">K &amp; K’s Fence Loop <span>Puzzle</span></h1>
 <div id="sub" class="party-only"></div>
 <div id="prizeBar" class="party-only"></div>
 
@@ -431,9 +431,9 @@ function startParty() {
     return;
   }
   P = PARTY;
-  document.title = `Puzzle #${P.num} · Fence Loop Puzzle`;
+  document.title = `Puzzle #${P.num} · K & K’s Fence Loop Puzzle`;
   $('title').innerHTML = `🎄 Puzzle <span>#${P.num}</span>`;
-  $('sub').textContent = `Fence Loop Puzzle · ${P.N}×${P.N}${P.diff ? ' · ' + (DIFF_NAME[P.diff] || P.diff) : ''}`;
+  $('sub').textContent = `K & K’s Fence Loop Puzzle · ${P.N}×${P.N}${P.diff ? ' · ' + (DIFF_NAME[P.diff] || P.diff) : ''}`;
   const prize = prizeFor(P);
   $('prizeBar').textContent = '🎁 ' + prize.tag;
   $('introTitle').textContent = `Puzzle #${P.num}`;

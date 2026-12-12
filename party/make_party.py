@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Christmas-party Fence Loop Puzzle kit.
+"""Christmas-party kit for K & K’s Fence Loop Puzzle.
 
   python3 make_party.py build                 # assemble ../index.html from template + engine + codec
   python3 make_party.py generate [--force]    # create the 20 fixed puzzles -> puzzles.json
@@ -146,7 +146,7 @@ def howto_page():
     dia = ''.join(f'<figure class="mini"><div>{svg}</div><figcaption class="{"ok" if ok else "no"}">{"✓" if ok else "✗"} {label}</figcaption></figure>'
                   for ok, label, svg in diagrams)
     return f'''<section class="page howto">
-  <h1>🎄 How to play Fence Loop Puzzle</h1>
+  <h1>🎄 How to play K &amp; K’s Fence Loop Puzzle</h1>
   <p class="goal">Draw <b>one closed loop</b> of fence along the dotted lines. Each number tells you how many of
   the four sides of its square are fence.</p>
   <div class="cols">
@@ -249,12 +249,12 @@ def sheet(base):
         </div>
       </div>''')
     pages = [cards[i:i + 10] for i in range(0, len(cards), 10)]
-    body = ''.join(f'<section class="page"><h1>🎄 Fence Loop Puzzle <small>· puzzles {i*10+1}–{i*10+len(pg)}</small></h1>'
+    body = ''.join(f'<section class="page"><h1>🎄 K &amp; K’s Fence Loop Puzzle <small>· puzzles {i*10+1}–{i*10+len(pg)}</small></h1>'
                    f'<div class="grid">{"".join(pg)}</div>'
                    f'<p class="rules">Draw one closed loop along the dotted lines. Each number tells you how many of its square’s 4 sides are fence. '
                    f'Only the first player to solve each board wins it, so show your phone to the host as soon as you finish!</p></section>' for i, pg in enumerate(pages))
     body = howto_page() + body
-    doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fence Loop Puzzle — party QR codes</title>
+    doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><title>K &amp; K’s Fence Loop Puzzle — party QR codes</title>
 <style>
   @page {{ size: letter; margin: 0.45in; }}
   * {{ box-sizing: border-box; }}
