@@ -17,6 +17,16 @@ LINEUP = ([(5, 'easy')] * 3 + [(7, 'easy')] * 6 + [(7, 'normal')] * 5 +
 DIFF = {'easy': 'Easy', 'normal': 'Normal', 'hard': 'Hard'}
 
 
+def prize_tag(size, diff):  # keep in sync with prizeFor() in template.html
+    if size == 5:
+        return 'Practice board (no prize)'
+    if size == 7 and diff == 'easy':
+        return 'Prize: $5.00'
+    if size == 7:
+        return 'Prize: a chance to win $50.00'
+    return 'Prize: $20.00, plus a chance at $50.00'
+
+
 def read(name):
     with open(P(name), encoding='utf-8') as f:
         return f.read()
@@ -85,6 +95,7 @@ def sheet(base):
         <div class="info">
           <div class="num">#{p['num']}</div>
           <div class="kind">{p['size']}×{p['size']} · {DIFF[p['diff']]}</div>
+          <div class="prize">🎁 {html.escape(prize_tag(p['size'], p['diff']))}</div>
           <div class="scan">📱 Scan to play</div>
         </div>
       </div>''')
@@ -92,7 +103,7 @@ def sheet(base):
     body = ''.join(f'<section class="page"><h1>🎄 Fence Loop Puzzle <small>· puzzles {i*10+1}–{i*10+len(pg)}</small></h1>'
                    f'<div class="grid">{"".join(pg)}</div>'
                    f'<p class="rules">Draw one closed loop along the dotted grid. Each number = how many of its 4 sides are fence. '
-                   f'Show your phone to the host when you finish!</p></section>' for i, pg in enumerate(pages))
+                   f'Only the first player to solve each board wins it, so show your phone to the host as soon as you finish!</p></section>' for i, pg in enumerate(pages))
     doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fence Loop Puzzle — party QR codes</title>
 <style>
   @page {{ size: letter; margin: 0.45in; }}
@@ -107,7 +118,8 @@ def sheet(base):
   .card img {{ width: 1.55in; height: 1.55in; image-rendering: pixelated; }}
   .num {{ font-size: 46px; font-weight: 800; color: #b3261e; line-height: 1; }}
   .kind {{ font-size: 17px; font-weight: 600; margin-top: 6px; }}
-  .scan {{ font-size: 14px; color: #555; margin-top: 8px; }}
+  .prize {{ font-size: 14px; font-weight: 600; color: #8a5a00; margin-top: 6px; }}
+  .scan {{ font-size: 13px; color: #555; margin-top: 6px; }}
   .rules {{ text-align: center; font-size: 13px; color: #444; margin: 10px 0 0; }}
   @media print {{ body {{ background: #fff; }} .page {{ margin: 0; width: auto; }} }}
 </style></head><body>{body}</body></html>'''

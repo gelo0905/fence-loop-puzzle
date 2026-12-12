@@ -28,14 +28,20 @@
   .party-only { display:none; }
   body.party .party-only { display:revert; }
   body.party .random-only { display:none; }
-  #win { position:fixed; inset:0; background:rgba(8,14,10,.78); display:none; align-items:center; justify-content:center; padding:20px; z-index:10; }
-  #win.show { display:flex; }
-  #win .card { background:linear-gradient(160deg,#2f4a33,#1f3224); border:2px solid var(--accent); border-radius:18px; padding:26px 28px; text-align:center; max-width:360px; width:100%;
+  button:disabled { opacity:.45; cursor:default; }
+  button:disabled:hover { border-color:#4d6b50; }
+  #prizeBar { background:#3a2a12; border:1px solid var(--accent); color:#ffe2a8; border-radius:999px; padding:5px 14px; font-weight:600; font-size:14px; text-align:center; }
+  .modal { position:fixed; inset:0; background:rgba(8,14,10,.8); display:none; align-items:center; justify-content:center; padding:20px; z-index:10; overflow-y:auto; }
+  .modal.show { display:flex; }
+  .modal .card { background:linear-gradient(160deg,#2f4a33,#1f3224); border:2px solid var(--accent); border-radius:18px; padding:26px 28px; text-align:center; max-width:360px; width:100%;
                box-shadow:0 20px 60px rgba(0,0,0,.6); }
-  #win .big { font-size:54px; line-height:1; }
-  #win h2 { margin:10px 0 4px; font-size:26px; }
+  .modal .big { font-size:54px; line-height:1; }
+  .modal h2 { margin:10px 0 4px; font-size:26px; }
+  .modal .prize { margin:14px 0 6px; padding:12px 14px; background:#3a2a12; border:1px solid var(--accent); border-radius:12px; color:#ffe2a8; line-height:1.45; }
+  .modal .prize b { display:block; font-size:20px; color:var(--accent); margin-bottom:4px; }
+  .modal ul { text-align:left; font-size:14px; line-height:1.5; padding-left:20px; margin:12px 0 18px; opacity:.9; }
   #win .time { font-size:44px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; margin:6px 0; }
-  #win .meta { opacity:.85; margin-bottom:6px; }
+  .modal .meta { opacity:.85; margin-bottom:6px; }
   #win .host { margin:14px 0 18px; font-weight:600; color:#ffd8d3; }
   #err { display:none; max-width:420px; text-align:center; background:var(--panel); padding:16px; border-radius:12px; border:1px solid var(--red); }
 </style>
@@ -43,6 +49,7 @@
 <body>
 <h1 id="title">Fence Loop <span>Puzzle</span></h1>
 <div id="sub" class="party-only"></div>
+<div id="prizeBar" class="party-only"></div>
 
 <div class="bar random-only">
   <select id="size">
@@ -60,8 +67,7 @@
 
 <div id="stats">
   <div>⏱ <b id="time">0:00</b></div>
-  <div>Hints: <b id="hints">0</b></div>
-  <div>Checks: <b id="checks">0</b></div>
+  <div>Hints left: <b id="hints">3</b></div>
 </div>
 <div id="msg"></div>
 <div id="err"></div>
@@ -70,8 +76,7 @@
 
 <div class="bar">
   <button id="undoBtn">↶ Undo</button>
-  <button id="checkBtn">Check Mistakes</button>
-  <button id="hintBtn">Hint</button>
+  <button id="hintBtn">💡 Hint (3 left)</button>
   <button id="resetBtn">Reset</button>
 </div>
 
@@ -84,17 +89,33 @@
     <li><b>On a phone:</b> tap a line once to draw fence, again for ✕ (definitely no fence), and again to clear it. You can drag to draw several lines at once.</li>
     <li><b>With a mouse:</b> click or drag to draw fence, and right-click or right-drag for ✕.</li>
     <li>Tap the middle of a cell to shade it as <span style="color:#8fd17e">inside</span> / <span style="color:#d8b98a">outside</span> (only a note for you).</li>
-    <li>Numbers turn grey when they're satisfied and red when they have too many sides. You win as soon as the loop is right.</li>
+    <li>Numbers turn grey when they're satisfied and red when they have too many sides. The puzzle is solved as soon as your loop is correct.</li>
+    <li>You have <b>3 hints</b> per board. Each hint fixes or adds one line.</li>
   </ul>
   <p class="random-only">Keys: <kbd>N</kbd> new · <kbd>Z</kbd> / <kbd>⌘Z</kbd> undo · <kbd>H</kbd> hint</p>
   <p class="party-only">Your progress is saved on this phone, so it's fine to lock the screen or reload the page.</p>
 </details>
 
-<div id="win"><div class="card">
+<div id="intro" class="modal"><div class="card">
+  <div class="big">🎁</div>
+  <h2 id="introTitle">Puzzle</h2>
+  <div class="meta" id="introKind"></div>
+  <div class="prize" id="introPrize"></div>
+  <ul>
+    <li id="introOneWinner">Only one player can win each puzzle: the first player to show the host a correct solution.</li>
+    <li>You have 3 hints. The host will see how many you used.</li>
+    <li>The timer starts when you tap <b>Start puzzle</b>.</li>
+  </ul>
+  <button class="primary" id="introStart">Start puzzle</button>
+</div></div>
+
+<div id="win" class="modal"><div class="card">
   <div class="big">🎄🐑</div>
   <h2 id="winTitle">Solved!</h2>
   <div class="time" id="winTime">0:00</div>
   <div class="meta" id="winMeta"></div>
+  <div class="meta party-only" id="winAt"></div>
+  <div class="prize party-only" id="winPrize"></div>
   <div class="host party-only">Show this screen to the host 🎅</div>
   <button class="primary" id="winClose">View board</button>
 </div></div>
@@ -348,18 +369,31 @@ function decodePuzzle(str) {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const DIFF_NAME = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const MAX_HINTS = 3;
+
+// Prize rules come from the board's size and difficulty (already in every link)
+function prizeFor(P) {
+  if (P.N === 5) return { tag: 'Practice board: no prize', winner: false,
+    text: 'This is a practice board, so there is no prize. Use it to learn how the puzzle works.' };
+  if (P.N === 7 && P.diff === 'easy') return { tag: 'Prize: $5.00', winner: true,
+    text: 'The first player to solve this board wins $5.00.' };
+  if (P.N === 7) return { tag: 'Prize: a chance to win $50.00', winner: true,
+    text: 'The first four players to solve any of the 7×7 Normal or Hard boards each get a chance to win $50.00.' };
+  return { tag: 'Prize: $20.00, plus a chance at $50.00', winner: true,
+    text: 'The first player to solve this board wins $20.00. If you were also one of the first four players to solve a 7×7 Normal or Hard board, you get an extra chance to win $50.00.' };
+}
 const PARTY = location.hash.length > 1 ? (decodePuzzle(location.hash) || 'bad') : null;
 const SAVE_KEY = PARTY && PARTY !== 'bad' ? 'slither:' + location.hash : null;
 
 let P = null, ps, shade, undoStack, stroke = null, painting = null;
-let hover = null, won = false, hints = 0, checks = 0, startT = 0, endT = 0, flash = new Map();
+let hover = null, won = false, hints = 0, startT = 0, endT = 0, flash = new Map();
 let S = 50, PAD = 24, touchMode = false;
 
 function freshState() {
   ps = new Int8Array(P.T.E);            // 0 none, 1 fence, 2 cross
   shade = new Int8Array(P.N * P.N);
-  undoStack = []; won = false; hints = 0; checks = 0; flash.clear();
-  startT = Date.now(); endT = 0;
+  undoStack = []; won = false; hints = 0; flash.clear();
+  startT = PARTY ? 0 : Date.now(); endT = 0;      // party boards start when the player taps Start
 }
 
 function save() {
@@ -367,7 +401,7 @@ function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       ps: Array.from(ps), shade: Array.from(shade), undo: undoStack.slice(-200),
-      startT, endT, hints, checks, won }));
+      startT, endT, hints, won }));
   } catch (e) { /* storage full or private mode: play on without saving */ }
 }
 
@@ -376,7 +410,7 @@ function load() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (!d || d.ps.length !== P.T.E || d.shade.length !== P.N * P.N) return false;
     ps = Int8Array.from(d.ps); shade = Int8Array.from(d.shade); undoStack = d.undo || [];
-    startT = d.startT; endT = d.endT; hints = d.hints; checks = d.checks || 0; won = d.won;
+    startT = d.startT || 0; endT = d.endT || 0; hints = Math.min(d.hints || 0, MAX_HINTS); won = !!d.won;
     return true;
   } catch (e) { return false; }
 }
@@ -394,10 +428,18 @@ function startParty() {
   document.title = `Puzzle #${P.num} · Fence Loop Puzzle`;
   $('title').innerHTML = `🎄 Puzzle <span>#${P.num}</span>`;
   $('sub').textContent = `Fence Loop Puzzle · ${P.N}×${P.N}${P.diff ? ' · ' + (DIFF_NAME[P.diff] || P.diff) : ''}`;
-  if (!load()) { freshState(); save(); $('help').open = true; }
+  const prize = prizeFor(P);
+  $('prizeBar').textContent = '🎁 ' + prize.tag;
+  $('introTitle').textContent = `Puzzle #${P.num}`;
+  $('introKind').textContent = `${P.N}×${P.N} · ${DIFF_NAME[P.diff] || P.diff}`;
+  $('introPrize').innerHTML = `<b>${prize.tag}</b>${prize.text}`;
+  $('introOneWinner').style.display = prize.winner ? '' : 'none';
+  $('winPrize').innerHTML = `<b>${prize.tag}</b>${prize.text}`;
+  if (!load()) { freshState(); save(); }
   $('msg').textContent = won ? '' : 'Draw one closed loop. The numbers count fence sides.';
   resize(); updateStats();
   if (won) showWin();
+  else if (!startT) $('intro').classList.add('show');
 }
 
 function newGame() {
@@ -446,10 +488,8 @@ function checkWin() {
 function showWin() {
   $('winTitle').textContent = PARTY ? `Puzzle #${P.num} solved!` : 'Solved!';
   $('winTime').textContent = fmt(endT - startT);
-  const bits = [];
-  bits.push(hints ? `${hints} hint${hints > 1 ? 's' : ''}` : 'no hints');
-  bits.push(checks ? `${checks} check${checks > 1 ? 's' : ''}` : 'no checks');
-  $('winMeta').textContent = bits.join(' · ');
+  $('winMeta').textContent = `Hints used: ${hints} of ${MAX_HINTS}`;
+  $('winAt').textContent = 'Solved at ' + new Date(endT).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   $('win').classList.add('show');
 }
 
@@ -459,17 +499,8 @@ function mistakes() {
   return bad;
 }
 
-function checkMistakes() {
-  if (won || !P) return;
-  checks++;
-  const bad = mistakes(), until = Date.now() + 1800;
-  bad.forEach(e => flash.set(e, ['#ff3b30', until]));
-  $('msg').textContent = bad.length ? `✗ ${bad.length} wrong mark${bad.length > 1 ? 's' : ''} (flashing red).` : '✓ No mistakes so far.';
-  save(); updateStats(); animate();
-}
-
 function hint() {
-  if (won || !P) return;
+  if (won || !P || !startT || hints >= MAX_HINTS) return;
   let cands = mistakes();
   if (!cands.length) for (let e = 0; e < P.T.E; e++) if (P.sol[e] && ps[e] !== 1) cands.push(e);
   if (!cands.length) return;
@@ -485,12 +516,13 @@ const fmt = ms => {
 };
 function updateStats() {
   if (!P) return;
-  $('time').textContent = fmt((endT || Date.now()) - startT);
-  $('hints').textContent = hints;
-  $('checks').textContent = checks;
+  $('time').textContent = startT ? fmt((endT || Date.now()) - startT) : '0:00';
+  $('hints').textContent = MAX_HINTS - hints;
+  $('hintBtn').textContent = hints >= MAX_HINTS ? '💡 No hints left' : `💡 Hint (${MAX_HINTS - hints} left)`;
+  $('hintBtn').disabled = won || hints >= MAX_HINTS;
   draw();
 }
-setInterval(() => { if (P && !won) $('time').textContent = fmt(Date.now() - startT); }, 500);
+setInterval(() => { if (P && !won && startT) $('time').textContent = fmt(Date.now() - startT); }, 500);
 
 function animate() {
   draw();
@@ -517,7 +549,7 @@ function hitTest(evt) {
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   touchMode = e.pointerType !== 'mouse';
-  if (won || !P) return;
+  if (won || !P || !startT) return;
   const hit = hitTest(e); if (!hit) return;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   if (hit.t === 'c') { shade[hit.c] = (shade[hit.c] + 1) % 3; save(); draw(); return; }
@@ -539,7 +571,15 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 $('newBtn').onclick = newGame;
 $('undoBtn').onclick = undo;
 $('resetBtn').onclick = reset;
-$('checkBtn').onclick = checkMistakes;
+$('introStart').onclick = () => {
+  if (!startT) { startT = Date.now(); save(); }
+  $('intro').classList.remove('show'); updateStats();
+};
+$('prizeBar').onclick = () => {
+  if (won) return;
+  $('introStart').textContent = startT ? 'Back to puzzle' : 'Start puzzle';
+  $('intro').classList.add('show');
+};
 $('hintBtn').onclick = hint;
 $('winClose').onclick = () => $('win').classList.remove('show');
 document.addEventListener('keydown', e => {
