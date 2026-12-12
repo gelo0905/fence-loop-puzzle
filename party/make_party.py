@@ -157,6 +157,7 @@ def howto_page():
         <li>A number shows how many of its square’s 4 sides are fence. Squares without a number can have any number of fenced sides.</li>
         <li>The loop can't cross itself, branch, or touch itself, even at a corner.</li>
         <li>Every puzzle has exactly one solution, and you can find it with logic alone.</li>
+        <li class="honor"><b>🧠 Honor system:</b> We trust your integrity, so please use RI (Real Intelligence), not AI. No AI chatbots or puzzle-solving apps.</li>
       </ol>
     </div>
     <div class="box">
@@ -272,7 +273,7 @@ def sheet(base):
   .rules {{ text-align: center; font-size: 13px; color: #444; margin: 10px 0 0; }}
   .howto h1 {{ font-size: 24px; margin-bottom: 4px; }}
   .howto h2 {{ font-size: 15px; margin: 0 0 4px; color: #b3261e; }}
-  .howto h2.center {{ text-align: center; margin: 10px 0 4px; }}
+  .howto h2.center {{ text-align: center; margin: 7px 0 3px; }}
   .goal {{ text-align: center; font-size: 14px; margin: 0 0 8px; }}
   .cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
   .box {{ border: 1.5px solid #d8d0b8; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; line-height: 1.4; }}
@@ -281,9 +282,9 @@ def sheet(base):
   .examples {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; }}
   figure {{ margin: 0; text-align: center; }}
   figcaption {{ font-size: 11.5px; color: #444; margin-top: 3px; }}
-  .board svg {{ width: 1.62in; height: auto; display: block; margin: 0 auto; }}
+  .board svg {{ width: 1.42in; height: auto; display: block; margin: 0 auto; }}
   .minis {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 8px; }}
-  .mini svg {{ width: 1.15in; height: auto; display: block; margin: 0 auto; }}
+  .mini svg {{ width: 1.0in; height: auto; display: block; margin: 0 auto; }}
   .mini .ok {{ color: #2e7d32; font-weight: 700; }}
   .mini .no {{ color: #c62828; font-weight: 700; }}
   .prizes table {{ border-collapse: collapse; width: 100%; }}
@@ -291,6 +292,7 @@ def sheet(base):
   .prizes th small {{ font-weight: 400; color: #666; }}
   .prizes td {{ padding: 3px 0; border-bottom: 1px solid #eee; }}
   .prizes .note {{ margin: 5px 0 0; font-weight: 600; color: #8a5a00; }}
+  .honor {{ background: #fff4d6; border-radius: 6px; padding: 3px 6px; margin-left: -6px; }}
   @media print {{ body {{ background: #fff; }} .page {{ margin: 0; width: auto; }} }}
 </style></head><body>{body}</body></html>'''
     with open(P('qr-sheet.html'), 'w', encoding='utf-8') as f:
