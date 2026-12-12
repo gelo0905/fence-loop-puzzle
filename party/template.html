@@ -381,7 +381,10 @@ function resize() {
   if (!P) return;
   const avail = Math.min(window.innerWidth, 760) - 16;
   PAD = avail < 480 ? 14 : 24;
-  S = Math.floor(Math.min(64, (avail - PAD * 2) / P.N));
+  // fit the width, and also the height so a sideways phone never needs scrolling over the board
+  // (touching the board draws instead of scrolling)
+  const fitH = (window.innerHeight - 24 - PAD * 2) / P.N;
+  S = Math.floor(Math.max(24, Math.min(64, (avail - PAD * 2) / P.N, fitH)));
   const px = P.N * S + PAD * 2, dpr = window.devicePixelRatio || 1;
   cv.style.width = cv.style.height = px + 'px';
   cv.width = cv.height = Math.round(px * dpr);
