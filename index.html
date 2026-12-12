@@ -68,6 +68,7 @@
 <div id="stats">
   <div>⏱ <b id="time">0:00</b></div>
   <div>Hints left: <b id="hints">3</b></div>
+  <div>Checks left: <b id="checks">3</b></div>
 </div>
 <div id="msg"></div>
 <div id="err"></div>
@@ -76,6 +77,7 @@
 
 <div class="bar">
   <button id="undoBtn">↶ Undo</button>
+  <button id="checkBtn">🔍 Check Mistakes (3 left)</button>
   <button id="hintBtn">💡 Hint (3 left)</button>
   <button id="resetBtn">Reset</button>
 </div>
@@ -91,6 +93,7 @@
     <li>Tap the middle of a cell to shade it as <span style="color:#8fd17e">inside</span> / <span style="color:#d8b98a">outside</span> (only a note for you).</li>
     <li>Numbers turn grey when they're satisfied and red when they have too many sides. The puzzle is solved as soon as your loop is correct.</li>
     <li>You have <b>3 hints</b> per board. Each hint fixes or adds one line.</li>
+    <li>You can also use <b>Check Mistakes</b> 3 times per board. It flashes any wrong lines or ✕ marks in red.</li>
   </ul>
   <p class="random-only">Keys: <kbd>N</kbd> new · <kbd>Z</kbd> / <kbd>⌘Z</kbd> undo · <kbd>H</kbd> hint</p>
   <p class="party-only">Your progress is saved on this phone, so it's fine to lock the screen or reload the page.</p>
@@ -103,7 +106,7 @@
   <div class="prize" id="introPrize"></div>
   <ul>
     <li id="introOneWinner">Only one player can win each puzzle: the first player to show the host a correct solution.</li>
-    <li>You have 3 hints. The host will see how many you used.</li>
+    <li>You have 3 hints and 3 mistake checks. The host will see how many you used.</li>
     <li>The timer starts when you tap <b>Start puzzle</b>.</li>
   </ul>
   <button class="primary" id="introStart">Start puzzle</button>
@@ -369,7 +372,7 @@ function decodePuzzle(str) {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const DIFF_NAME = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const MAX_HINTS = 3;
+const MAX_HINTS = 3, MAX_CHECKS = 3;
 
 // Prize rules come from the board's size and difficulty (already in every link)
 function prizeFor(P) {
@@ -386,13 +389,13 @@ const PARTY = location.hash.length > 1 ? (decodePuzzle(location.hash) || 'bad') 
 const SAVE_KEY = PARTY && PARTY !== 'bad' ? 'slither:' + location.hash : null;
 
 let P = null, ps, shade, undoStack, stroke = null, painting = null;
-let hover = null, won = false, hints = 0, startT = 0, endT = 0, flash = new Map();
+let hover = null, won = false, hints = 0, checks = 0, startT = 0, endT = 0, flash = new Map();
 let S = 50, PAD = 24, touchMode = false;
 
 function freshState() {
   ps = new Int8Array(P.T.E);            // 0 none, 1 fence, 2 cross
   shade = new Int8Array(P.N * P.N);
-  undoStack = []; won = false; hints = 0; flash.clear();
+  undoStack = []; won = false; hints = 0; checks = 0; flash.clear();
   startT = PARTY ? 0 : Date.now(); endT = 0;      // party boards start when the player taps Start
 }
 
@@ -401,7 +404,7 @@ function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       ps: Array.from(ps), shade: Array.from(shade), undo: undoStack.slice(-200),
-      startT, endT, hints, won }));
+      startT, endT, hints, checks, won }));
   } catch (e) { /* storage full or private mode: play on without saving */ }
 }
 
@@ -410,7 +413,7 @@ function load() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (!d || d.ps.length !== P.T.E || d.shade.length !== P.N * P.N) return false;
     ps = Int8Array.from(d.ps); shade = Int8Array.from(d.shade); undoStack = d.undo || [];
-    startT = d.startT || 0; endT = d.endT || 0; hints = Math.min(d.hints || 0, MAX_HINTS); won = !!d.won;
+    startT = d.startT || 0; endT = d.endT || 0; hints = Math.min(d.hints || 0, MAX_HINTS); checks = Math.min(d.checks || 0, MAX_CHECKS); won = !!d.won;
     return true;
   } catch (e) { return false; }
 }
@@ -488,7 +491,7 @@ function checkWin() {
 function showWin() {
   $('winTitle').textContent = PARTY ? `Puzzle #${P.num} solved!` : 'Solved!';
   $('winTime').textContent = fmt(endT - startT);
-  $('winMeta').textContent = `Hints used: ${hints} of ${MAX_HINTS}`;
+  $('winMeta').textContent = `Hints used: ${hints} of ${MAX_HINTS} · Checks used: ${checks} of ${MAX_CHECKS}`;
   $('winAt').textContent = 'Solved at ' + new Date(endT).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   $('win').classList.add('show');
 }
@@ -497,6 +500,15 @@ function mistakes() {
   const bad = [];
   for (let e = 0; e < P.T.E; e++) if ((ps[e] === 1 && !P.sol[e]) || (ps[e] === 2 && P.sol[e])) bad.push(e);
   return bad;
+}
+
+function checkMistakes() {
+  if (won || !P || !startT || checks >= MAX_CHECKS) return;
+  checks++;
+  const bad = mistakes(), until = Date.now() + 2000;
+  bad.forEach(e => flash.set(e, ['#ff3b30', until]));
+  $('msg').textContent = bad.length ? `✗ ${bad.length} wrong mark${bad.length > 1 ? 's' : ''} (flashing red).` : '✓ No mistakes so far.';
+  save(); updateStats(); animate();
 }
 
 function hint() {
@@ -520,6 +532,9 @@ function updateStats() {
   $('hints').textContent = MAX_HINTS - hints;
   $('hintBtn').textContent = hints >= MAX_HINTS ? '💡 No hints left' : `💡 Hint (${MAX_HINTS - hints} left)`;
   $('hintBtn').disabled = won || hints >= MAX_HINTS;
+  $('checks').textContent = MAX_CHECKS - checks;
+  $('checkBtn').textContent = checks >= MAX_CHECKS ? '🔍 No checks left' : `🔍 Check Mistakes (${MAX_CHECKS - checks} left)`;
+  $('checkBtn').disabled = won || checks >= MAX_CHECKS;
   draw();
 }
 setInterval(() => { if (P && !won && startT) $('time').textContent = fmt(Date.now() - startT); }, 500);
@@ -581,6 +596,7 @@ $('prizeBar').onclick = () => {
   $('intro').classList.add('show');
 };
 $('hintBtn').onclick = hint;
+$('checkBtn').onclick = checkMistakes;
 $('winClose').onclick = () => $('win').classList.remove('show');
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT') return;
