@@ -86,7 +86,7 @@
   <summary>How to play</summary>
   <ul>
     <li>Draw <b>one closed loop</b> (the fence) along the grid lines. It can't cross itself, branch, or touch itself at a corner.</li>
-    <li>A number tells you how many of that cell's 4 sides the loop uses. Cells with no number can have any count.</li>
+    <li><b>Every number must be correct:</b> it tells you exactly how many of that cell's 4 sides the loop uses. Cells with no number can have any count.</li>
     <li>Every puzzle has <b>exactly one</b> solution, and you can find it without guessing.</li>
     <li><b>On a phone:</b> tap a line once to draw fence, again for ✕ (definitely no fence), and again to clear it. You can drag to draw several lines at once.</li>
     <li><b>With a mouse:</b> click or drag to draw fence, and right-click or right-drag for ✕.</li>
@@ -204,7 +204,7 @@ function startParty() {
   $('introOneWinner').style.display = prize.winner ? '' : 'none';
   $('winPrize').innerHTML = `<b>${prize.tag}</b>${prize.text}`;
   if (!load()) { freshState(); save(); }
-  $('msg').textContent = won ? '' : 'Draw one closed loop. The numbers count fence sides.';
+  $('msg').textContent = won ? '' : 'Draw one closed loop. Every number must match its fenced sides.';
   resize(); updateStats();
   if (won) showWin();
   else if (!startT) $('intro').classList.add('show');
@@ -215,7 +215,7 @@ function newGame() {
   setTimeout(() => {
     P = makePuzzle(+$('size').value, $('diff').value);
     freshState();
-    $('msg').textContent = `${P.clues.filter(k => k >= 0).length} clues. Draw one closed loop.`;
+    $('msg').textContent = `${P.clues.filter(k => k >= 0).length} clues. Draw one closed loop. Every number must match its fenced sides.`;
     resize(); updateStats();
   }, 30);
 }

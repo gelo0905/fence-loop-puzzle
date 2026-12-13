@@ -149,14 +149,13 @@ def howto_page():
                   for ok, label, svg in diagrams)
     return f'''<section class="page howto">
   <h1>🎄 How to play K &amp; K’s Fence Loop Puzzle</h1>
-  <p class="goal">Draw <b>one closed loop</b> of fence along the dotted lines. Each number tells you how many of
-  the four sides of its square are fence.</p>
+  <p class="goal">Draw <b>one closed loop</b> of fence along the dotted lines so that <b>every number is correct</b>.</p>
   <div class="cols">
     <div class="box">
       <h2>The rules</h2>
       <ol>
         <li>Draw a single loop that closes back on itself.</li>
-        <li>A number shows how many of its square’s 4 sides are fence. Squares without a number can have any number of fenced sides.</li>
+        <li><b>Every number must be correct:</b> it shows exactly how many of its square’s 4 sides are fence. Blank squares can have any number.</li>
         <li>The loop can't cross itself, branch, or touch itself, even at a corner.</li>
         <li>Every puzzle has exactly one solution, and you can find it with logic alone.</li>
         <li class="honor"><b>🧠 Honor system:</b> We trust your integrity, so please use RI (Real Intelligence), not AI. No AI chatbots or puzzle-solving apps.</li>
@@ -254,7 +253,7 @@ def sheet(base):
     pages = [cards[i:i + 10] for i in range(0, len(cards), 10)]
     body = ''.join(f'<section class="page"><h1>🎄 K &amp; K’s Fence Loop Puzzle <small>· puzzles {i*10+1}–{i*10+len(pg)}</small></h1>'
                    f'<div class="grid">{"".join(pg)}</div>'
-                   f'<p class="rules">Draw one closed loop along the dotted lines. Each number tells you how many of its square’s 4 sides are fence. '
+                   f'<p class="rules">Draw one closed loop along the dotted lines so that every number is correct: each number tells you exactly how many of its square’s 4 sides are fence. '
                    f'Only the first player to solve each board wins it, so show your phone to the host as soon as you finish!</p></section>' for i, pg in enumerate(pages))
     body = howto_page() + body
     doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><title>K &amp; K’s Fence Loop Puzzle — party QR codes</title>
