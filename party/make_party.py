@@ -42,6 +42,8 @@ def engine_js():
 
 def build():
     out = read('template.html').replace('/*@@ENGINE@@*/', engine_js())
+    boards = [[q['num'], q['size'], q['diff']] for q in json.loads(read('puzzles.json'))]
+    out = out.replace('/*@@BOARDS@@*/[]', json.dumps(boards, separators=(',', ':')))
     with open(P('..', 'index.html'), 'w', encoding='utf-8') as f:
         f.write(out)
     print('wrote index.html')

@@ -43,6 +43,29 @@
   #win .time { font-size:44px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; margin:6px 0; }
   .modal .meta { opacity:.85; margin-bottom:6px; }
   #win .host { margin:14px 0 18px; font-weight:600; color:#ffd8d3; }
+  .lb-only { display:none; }
+  body.lb-on .lb-only { display:revert; }
+  .lb-post { margin:14px 0 4px; padding:12px; border:1px solid #4d6b50; border-radius:12px; background:rgba(0,0,0,.15); }
+  .lb-post .label { font-weight:600; }
+  .lb-row { display:flex; gap:6px; margin-top:8px; }
+  .lb-row input { flex:1; min-width:0; font:inherit; font-size:16px; padding:8px 10px; border-radius:9px; border:1px solid #4d6b50;
+                  background:#14201a; color:var(--text); -webkit-user-select:text; user-select:text; }
+  .lb-row input:disabled { opacity:.7; }
+  .lb-status { font-size:13px; margin-top:6px; min-height:18px; opacity:.9; }
+  .win-btns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+  #lb .card { max-width:480px; padding:22px 18px; }
+  .lb-controls { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:12px 0 10px; }
+  .lb-controls select { max-width:100%; }
+  .lb-list { max-height:52vh; overflow-y:auto; margin-bottom:14px; }
+  .lb-list table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  .lb-list th { text-align:left; font-size:12px; opacity:.7; font-weight:600; padding:4px 6px; border-bottom:1px solid #4d6b50; position:sticky; top:0; background:#26392a; }
+  .lb-list td { text-align:left; padding:7px 6px; border-bottom:1px solid rgba(77,107,80,.5); }
+  .lb-list td.r { opacity:.6; width:1.5em; }
+  .lb-list td.n { word-break:break-word; }
+  .lb-list td.t { font-weight:700; color:var(--accent); white-space:nowrap; }
+  .lb-list td.w { font-size:12px; opacity:.8; white-space:nowrap; }
+  .lb-list tr.me td { background:rgba(217,164,65,.16); }
+  .lb-empty { opacity:.8; padding:16px 0; }
   #err { display:none; max-width:420px; text-align:center; background:var(--panel); padding:16px; border-radius:12px; border:1px solid var(--red); }
 </style>
 </head>
@@ -80,6 +103,7 @@
   <button id="checkBtn">🔍 Check Mistakes (3 left)</button>
   <button id="hintBtn">💡 Hint (3 left)</button>
   <button id="resetBtn">Reset</button>
+  <button id="lbBtn" class="lb-only">🏆 Leaderboard</button>
 </div>
 
 <details id="help">
@@ -123,7 +147,26 @@
   <div class="meta party-only" id="winAt"></div>
   <div class="prize party-only" id="winPrize"></div>
   <div class="host party-only">Show this screen to the host 🎅</div>
-  <button class="primary" id="winClose">View board</button>
+  <div class="lb-post lb-only">
+    <div class="label">🏆 Add your time to the leaderboard</div>
+    <div class="lb-row"><input id="lbName" maxlength="20" placeholder="Your name" autocomplete="nickname" enterkeyhint="send"><button id="lbSend" class="primary">Post</button></div>
+    <div class="lb-status" id="lbStatus"></div>
+  </div>
+  <div class="win-btns">
+    <button class="primary" id="winClose">View board</button>
+    <button id="winLb" class="lb-only">🏆 Leaderboard</button>
+  </div>
+</div></div>
+
+<div id="lb" class="modal"><div class="card">
+  <h2>🏆 Leaderboard</h2>
+  <div class="meta">Just for fun. Each prize still goes to the first player to show the host a solved board.</div>
+  <div class="lb-controls">
+    <select id="lbBoard" aria-label="Board"></select>
+    <select id="lbDate" aria-label="Date"></select>
+  </div>
+  <div class="lb-list" id="lbList"></div>
+  <button class="primary" id="lbClose">Close</button>
 </div></div>
 
 <script>
@@ -394,13 +437,14 @@ const PARTY = location.hash.length > 1 ? (decodePuzzle(location.hash) || 'bad') 
 const SAVE_KEY = PARTY && PARTY !== 'bad' ? 'slither:' + location.hash : null;
 
 let P = null, ps, shade, undoStack, stroke = null, painting = null;
+let posted = '';                        // name this board's time was posted under
 let hover = null, won = false, hints = 0, checks = 0, startT = 0, endT = 0, flash = new Map();
 let S = 50, PAD = 24, touchMode = false;
 
 function freshState() {
   ps = new Int8Array(P.T.E);            // 0 none, 1 fence, 2 cross
   shade = new Int8Array(P.N * P.N);
-  undoStack = []; won = false; hints = 0; checks = 0; flash.clear();
+  undoStack = []; won = false; hints = 0; checks = 0; posted = ''; flash.clear();
   startT = PARTY ? 0 : Date.now(); endT = 0;      // party boards start when the player taps Start
 }
 
@@ -409,7 +453,7 @@ function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       ps: Array.from(ps), shade: Array.from(shade), undo: undoStack.slice(-200),
-      startT, endT, hints, checks, won }));
+      startT, endT, hints, checks, won, posted }));
   } catch (e) { /* storage full or private mode: play on without saving */ }
 }
 
@@ -418,7 +462,7 @@ function load() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (!d || d.ps.length !== P.T.E || d.shade.length !== P.N * P.N) return false;
     ps = Int8Array.from(d.ps); shade = Int8Array.from(d.shade); undoStack = d.undo || [];
-    startT = d.startT || 0; endT = d.endT || 0; hints = Math.min(d.hints || 0, MAX_HINTS); checks = Math.min(d.checks || 0, MAX_CHECKS); won = !!d.won;
+    startT = d.startT || 0; endT = d.endT || 0; hints = Math.min(d.hints || 0, MAX_HINTS); checks = Math.min(d.checks || 0, MAX_CHECKS); won = !!d.won; posted = d.posted || '';
     return true;
   } catch (e) { return false; }
 }
@@ -454,6 +498,7 @@ function newGame() {
   $('msg').textContent = 'Generating puzzle…';
   setTimeout(() => {
     P = makePuzzle(+$('size').value, $('diff').value);
+    P.diff = $('diff').value;
     freshState();
     $('msg').textContent = `${P.clues.filter(k => k >= 0).length} clues. Draw one closed loop. Every number must match its fenced sides.`;
     resize(); updateStats();
@@ -503,6 +548,7 @@ function showWin() {
   $('winTime').textContent = fmt(endT - startT);
   $('winMeta').textContent = `Hints used: ${hints} of ${MAX_HINTS} · Checks used: ${checks} of ${MAX_CHECKS}`;
   $('winAt').textContent = 'Solved at ' + new Date(endT).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  showPostState();
   $('win').classList.add('show');
 }
 
@@ -556,6 +602,102 @@ function animate() {
   if (flash.size) requestAnimationFrame(animate); else draw();
 }
 
+// ---------- Leaderboard (times are kept in a Google Sheet: see party/leaderboard.gs) ----------
+const LB_URL = 'https://script.google.com/macros/s/AKfycbwwh1YSnWCHFb5b8rwyURRJs6NVMw76fnlLUQoZRXbIAtcQ_tX5MSlF7u-0oYkjRQevnw/exec';                       // the Apps Script web app URL (ends in /exec); empty hides the leaderboard
+const BOARDS = [[1,5,"easy"],[2,5,"easy"],[3,5,"easy"],[4,7,"easy"],[5,7,"easy"],[6,7,"easy"],[7,7,"easy"],[8,7,"easy"],[9,7,"easy"],[10,7,"normal"],[11,7,"normal"],[12,7,"normal"],[13,7,"normal"],[14,7,"normal"],[15,7,"hard"],[16,7,"hard"],[17,7,"hard"],[18,7,"hard"],[19,7,"hard"],[20,10,"normal"]];         // [[num, size, diff], ...] from puzzles.json, filled in by make_party.py build
+const NAME_KEY = 'slither:name';
+const lbKey = () => PARTY ? 'p' + P.num : `free-${P.N}-${P.diff}`;
+const pad2 = n => String(n).padStart(2, '0');
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let lbScores = [], lbReq = 0;
+
+function showPostState() {
+  let saved = ''; try { saved = localStorage.getItem(NAME_KEY) || ''; } catch (_) {}
+  $('lbName').value = posted || $('lbName').value || saved;
+  $('lbName').disabled = $('lbSend').disabled = !!posted;
+  $('lbSend').textContent = posted ? 'Posted ✓' : 'Post';
+  $('lbStatus').textContent = posted ? `Posted as ${posted}.` : '';
+}
+
+async function postScore() {
+  if (!won || posted || !LB_URL) return;
+  const name = $('lbName').value.replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!name) { $('lbStatus').textContent = 'Type a name first.'; $('lbName').focus(); return; }
+  try { localStorage.setItem(NAME_KEY, name); } catch (_) {}
+  const forP = P;
+  $('lbSend').disabled = true; $('lbStatus').textContent = 'Posting…';
+  try {
+    const r = await fetch(LB_URL, { method: 'POST', body: JSON.stringify({ board: lbKey(), name, ms: endT - startT, at: endT }) });
+    if (!(await r.json()).ok) throw new Error('rejected');
+    if (P !== forP) return;              // player already moved on to a new puzzle
+    posted = name; save(); showPostState();
+    $('lbStatus').textContent = `Posted as ${name}. Tap 🏆 Leaderboard to see where you placed.`;
+  } catch (_) {
+    if (P !== forP) return;
+    $('lbSend').disabled = false; $('lbStatus').textContent = 'Couldn’t post. Check your connection and try again.';
+  }
+}
+
+function openLeaderboard() {
+  const sel = $('lbBoard');
+  if (!sel.options.length) {
+    const party = document.createElement('optgroup'), free = document.createElement('optgroup');
+    party.label = 'Party boards'; free.label = 'Free play';
+    for (const [n, size, d] of BOARDS) party.append(new Option(`Puzzle #${n} · ${size}×${size} ${DIFF_NAME[d]}`, 'p' + n));
+    for (const size of [5, 7, 10]) for (const d of ['easy', 'normal', 'hard'])
+      free.append(new Option(`Free play · ${size}×${size} ${DIFF_NAME[d]}`, `free-${size}-${d}`));
+    sel.append(party, free);
+  }
+  if (P && P.diff) sel.value = lbKey();
+  $('lbDate').innerHTML = '';             // a fresh open starts on today
+  $('win').classList.remove('show');
+  $('lb').classList.add('show');
+  loadLeaderboard();
+}
+
+async function loadLeaderboard() {
+  const key = $('lbBoard').value, req = ++lbReq;
+  $('lbList').innerHTML = '<div class="lb-empty">Loading…</div>';
+  try {
+    const d = await (await fetch(`${LB_URL}?board=${encodeURIComponent(key)}`)).json();
+    if (!d.ok) throw new Error('rejected');
+    if (req !== lbReq) return;            // a newer request (another board) has taken over
+    lbScores = d.scores.filter(s => s.ms > 0 && s.at > 0).sort((a, b) => a.ms - b.ms || a.at - b.at);
+  } catch (_) {
+    if (req === lbReq) $('lbList').innerHTML = '<div class="lb-empty">Couldn’t load the leaderboard. Check your connection and try again.</div>';
+    return;
+  }
+  // date choices: today, plus every day that has a time on this board, plus whatever was picked before
+  const sel = $('lbDate'), today = dayKey(Date.now()), prev = sel.options.length ? sel.value : today;
+  const days = [...new Set([today, ...lbScores.map(s => dayKey(s.at)), ...(prev ? [prev] : [])])].sort().reverse();
+  sel.innerHTML = '';
+  sel.append(new Option('All dates', ''));
+  for (const k of days) {
+    const [y, m, dd] = k.split('-').map(Number);
+    const label = new Date(y, m - 1, dd).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: y === new Date().getFullYear() ? undefined : 'numeric' });
+    sel.append(new Option(k === today ? `Today (${label})` : label, k));
+  }
+  sel.value = prev;
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const day = $('lbDate').value, rows = lbScores.filter(s => !day || dayKey(s.at) === day);
+  if (!rows.length) {
+    $('lbList').innerHTML = `<div class="lb-empty">No times ${day ? 'on this date' : 'on this board'} yet.</div>`;
+    return;
+  }
+  const mine = won && posted && P && P.diff && $('lbBoard').value === lbKey() ? { name: posted, ms: endT - startT, at: endT } : null;
+  const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  $('lbList').innerHTML = '<table><thead><tr><th></th><th>Name</th><th>Time</th><th>Timestamp</th></tr></thead><tbody>' +
+    rows.map((s, i) => `<tr${mine && s.name === mine.name && s.ms === mine.ms && s.at === mine.at ? ' class="me"' : ''}>` +
+      `<td class="r">${i + 1}</td><td class="n">${esc(s.name)}</td><td class="t">${fmt(s.ms)}</td><td class="w">${esc(when(s.at))}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+if (LB_URL) document.body.classList.add('lb-on');
+
 // ---------- Input ----------
 function hitTest(evt) {
   if (!P) return null;
@@ -608,8 +750,14 @@ $('prizeBar').onclick = () => {
 $('hintBtn').onclick = hint;
 $('checkBtn').onclick = checkMistakes;
 $('winClose').onclick = () => $('win').classList.remove('show');
+$('lbBtn').onclick = $('winLb').onclick = openLeaderboard;
+$('lbClose').onclick = () => $('lb').classList.remove('show');
+$('lbBoard').onchange = loadLeaderboard;
+$('lbDate').onchange = renderLeaderboard;
+$('lbSend').onclick = postScore;
+$('lbName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); postScore(); } });
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;   // typing a name mustn't undo or give hints
   const k = e.key.toLowerCase();
   if (k === 'z') { e.preventDefault(); undo(); }
   else if (k === 'n' && !e.metaKey && !e.ctrlKey && !PARTY) newGame();
