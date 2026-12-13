@@ -116,7 +116,7 @@
     <li><b>With a mouse:</b> click or drag to draw fence, and right-click or right-drag for ✕.</li>
     <li>Tap the middle of a cell to shade it as <span style="color:#8fd17e">inside</span> / <span style="color:#d8b98a">outside</span> (only a note for you).</li>
     <li>Numbers turn grey when they're satisfied and red when they have too many sides. The puzzle is solved as soon as your loop is correct.</li>
-    <li>You have <b>3 hints</b> per board. Each hint fixes or adds one line.</li>
+    <li>You have <b>3 hints</b> per board. Each hint fixes or adds one line and shows it in yellow for 5 seconds.</li>
     <li>You can also use <b>Check Mistakes</b> 3 times per board. It shows any wrong lines or ✕ marks in red for 5 seconds.</li>
     <li><b>Reset</b> clears your board, but it doesn't give back used hints or mistake checks, and the timer keeps running.</li>
     <li><b>🧠 Honor system:</b> We trust your integrity, so please use RI (Real Intelligence), not AI. No AI chatbots or puzzle-solving apps.</li>
@@ -574,7 +574,7 @@ function hint() {
   if (!cands.length) return;
   const e = cands[rnd(cands.length)];
   hints++; stroke = []; setEdge(e, P.sol[e] ? 1 : 2);
-  flash.set(e, ['#ffd54a', Date.now() + 1500]);   // after setEdge, which clears flashes
+  flash.set(e, ['#ffd54a', Date.now() + 5000]);   // after setEdge, which clears flashes
   endStroke(); updateStats(); animate();
 }
 
