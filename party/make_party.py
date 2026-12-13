@@ -24,9 +24,11 @@ def prize_tag(size, diff):  # keep in sync with prizeFor() in template.html
         return 'Practice board (no prize)'
     if size == 7 and diff == 'easy':
         return 'Prize: $5.00'
-    if size == 7:
+    if size == 7 and diff == 'normal':
         return 'Prize: a chance to win $50.00'
-    return 'Prize: $20.00, plus a chance at $50.00'
+    if size == 7:
+        return 'Prize: $10.00, plus a chance at $50.00'
+    return 'Prize: $30.00, plus a chance at $50.00'
 
 
 def read(name):
@@ -191,8 +193,9 @@ def howto_page():
       <table>
         <tr><th>#1–3<br><small>5×5 Easy</small></th><td>Practice boards, no prize.</td></tr>
         <tr><th>#4–9<br><small>7×7 Easy</small></th><td>$5.00 to the first player to solve each board.</td></tr>
-        <tr><th>#10–19<br><small>7×7 Normal &amp; Hard</small></th><td>The first four players to solve a board from #10 to #20 will compete for $50.00.</td></tr>
-        <tr><th>#20<br><small>10×10 Normal</small></th><td>$20.00 to the first player to solve it. It also counts toward the first four for the $50.00 prize.</td></tr>
+        <tr><th>#10–14<br><small>7×7 Normal</small></th><td>The first four players to solve any board from #10 to #20 compete for $50.00. They must be four different people.</td></tr>
+        <tr><th>#15–19<br><small>7×7 Hard</small></th><td>$10.00 to the first player to solve each board. Also counts toward the $50.00 prize.</td></tr>
+        <tr><th>#20<br><small>10×10 Normal</small></th><td>$30.00 to the first player to solve it. Also counts toward the $50.00 prize.</td></tr>
       </table>
       <p class="note">Only one player can win each board: the first to show the host a correct solution.</p>
     </div>
@@ -282,9 +285,9 @@ def sheet(base):
   .examples {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; }}
   figure {{ margin: 0; text-align: center; }}
   figcaption {{ font-size: 11.5px; color: #444; margin-top: 3px; }}
-  .board svg {{ width: 1.42in; height: auto; display: block; margin: 0 auto; }}
+  .board svg {{ width: 1.28in; height: auto; display: block; margin: 0 auto; }}
   .minis {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 8px; }}
-  .mini svg {{ width: 1.0in; height: auto; display: block; margin: 0 auto; }}
+  .mini svg {{ width: 0.92in; height: auto; display: block; margin: 0 auto; }}
   .mini .ok {{ color: #2e7d32; font-weight: 700; }}
   .mini .no {{ color: #c62828; font-weight: 700; }}
   .prizes table {{ border-collapse: collapse; width: 100%; }}
