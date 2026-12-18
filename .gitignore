@@ -3,3 +3,5 @@ __pycache__/
 .DS_Store
 party/qr-sheet.html
 party/links.txt
+party/qr-sheet-ph.html
+party/links-ph.txt

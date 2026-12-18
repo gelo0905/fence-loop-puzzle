@@ -1,0 +1,72 @@
+[
+ {
+  "num": 1,
+  "size": 7,
+  "diff": "hard",
+  "clues": 20,
+  "code": "n=1&d=hard&g=7&c=.21...3.12..3...2..21210..2...11.1.1.2......1.0..&s=zBXKhsAMAUZNaF0FUAA&e=ph"
+ },
+ {
+  "num": 2,
+  "size": 7,
+  "diff": "hard",
+  "clues": 18,
+  "code": "n=2&d=hard&g=7&c=3....1..2.1..311..02.2.....112..3..3..2..0...1...&s=XWS6MFJZAkD5IGSHrAA&e=ph"
+ },
+ {
+  "num": 3,
+  "size": 7,
+  "diff": "hard",
+  "clues": 16,
+  "code": "n=3&d=hard&g=7&c=.1.............2..010.2.....10.13.2..01..1.1..3..&s=BAAQFRIouOwAD0XsBmP&e=ph"
+ },
+ {
+  "num": 4,
+  "size": 7,
+  "diff": "hard",
+  "clues": 21,
+  "code": "n=4&d=hard&g=7&c=...0...0.....3..2.121.212..213.11...2..2...22.1.3&s=AICChUXv_DAzsSrQwEI&e=ph"
+ },
+ {
+  "num": 5,
+  "size": 7,
+  "diff": "hard",
+  "clues": 16,
+  "code": "n=5&d=hard&g=7&c=.20.......31...0....3..0..1...2...111.31.0...2...&s=BUQGqmUIIMQHxG0bUwA&e=ph"
+ },
+ {
+  "num": 6,
+  "size": 10,
+  "diff": "hard",
+  "clues": 34,
+  "code": "n=6&d=hard&g=10&c=...00...0........02.....22......13.3..01.103.1....32.....1...2..31.1.....1...3..0.31...3.1.1..1..2.0&s=AAICRoCaswZMnZoECfAAAzQVUJEshYCF0IECB&e=ph"
+ },
+ {
+  "num": 7,
+  "size": 10,
+  "diff": "hard",
+  "clues": 41,
+  "code": "n=7&d=hard&g=10&c=1..1..1.1....2..0..2.211.10..213.32.0.2.0...1...320...1.....0.0...212..0..3.2113......1....0...0.11.&s=-PBoxWsKRAIIQDhAGAIAdggENIZHtDXglAKAA&e=ph"
+ },
+ {
+  "num": 8,
+  "size": 10,
+  "diff": "hard",
+  "clues": 43,
+  "code": "n=8&d=hard&g=10&c=....1..0...1.1.21..013.0.21.0.2.1......0...12..2.0.12232.3..20........2...0.22.12223.....132....1.33&s=AAMIBQQwUFZKA9MP0_CAgCmBrQFR9EkDqQwAO&e=ph"
+ },
+ {
+  "num": 9,
+  "size": 10,
+  "diff": "hard",
+  "clues": 34,
+  "code": "n=9&d=hard&g=10&c=.....0..3..0........0....1.112.0..13.2.3...1.22....0.2...2.2......10..210......1......1...21..233.00&s=AEACAgIgixE9ADIgwXAwAoAUwG4E5QADIBiwB&e=ph"
+ },
+ {
+  "num": 10,
+  "size": 10,
+  "diff": "hard",
+  "clues": 42,
+  "code": "n=10&d=hard&g=10&c=21...231....2.2...0..23.222.0..0.1.03....0........1......1...13.1112.1.1...111..10...32.1..2.1.1..32&s=_BeUDNBQACkDGzMs4AFISAWhARQIE0QKhx1CG&e=ph"
+ }
+]

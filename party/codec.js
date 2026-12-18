@@ -1,7 +1,7 @@
 
 // ---- Puzzle links: everything a puzzle needs lives in the URL hash ----
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-function encodePuzzle(num, diff, P) {
+function encodePuzzle(num, diff, P, set) {   // set: optional puzzle-set tag, e.g. 'ph'
   const c = P.clues.map(k => k < 0 ? '.' : k).join('');
   let s = '';
   for (let i = 0; i < P.T.E; i += 6) {
@@ -9,7 +9,7 @@ function encodePuzzle(num, diff, P) {
     for (let j = 0; j < 6 && i + j < P.T.E; j++) v |= (P.sol[i + j] ? 1 : 0) << j;
     s += B64[v];
   }
-  return `n=${num}&d=${diff}&g=${P.N}&c=${c}&s=${s}`;
+  return `n=${num}&d=${diff}&g=${P.N}&c=${c}&s=${s}` + (set ? `&e=${set}` : '');
 }
 
 function regionFromSol(T, sol) {
@@ -48,5 +48,5 @@ function decodePuzzle(str) {
   }
   for (let c = 0; c < N * N; c++)
     if (clues[c] >= 0 && T.cellE[c].reduce((a, e) => a + sol[e], 0) !== clues[c]) return null;
-  return { T, N, sol, clues, region: regionFromSol(T, sol), num: q.n || '?', diff: q.d || '' };
+  return { T, N, sol, clues, region: regionFromSol(T, sol), num: q.n || '?', diff: q.d || '', set: /^[a-z]{1,8}$/.test(q.e || '') ? q.e : '' };
 }

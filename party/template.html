@@ -182,6 +182,10 @@ const MAX_HINTS = 3, MAX_CHECKS = 3;
 
 // Prize rules come from the board's size and difficulty (already in every link)
 function prizeFor(P) {
+  if (P.set === 'ph') {                 // Philippines set: #1–5 7×7 Hard, #6–10 10×10 Hard
+    const amt = P.N === 10 ? '₱500' : '₱100';
+    return { tag: 'Prize: ' + amt, winner: true, text: `The first player to solve this board wins ${amt}.` };
+  }
   if (P.N === 5) return { tag: 'Practice board: no prize', winner: false,
     text: 'This is a practice board, so there is no prize. Use it to learn how the puzzle works.' };
   if (P.N === 7 && P.diff === 'easy') return { tag: 'Prize: $5.00', winner: true,
@@ -364,9 +368,10 @@ function animate() {
 
 // ---------- Leaderboard (times are kept in a Google Sheet: see party/leaderboard.gs) ----------
 const LB_URL = 'https://script.google.com/macros/s/AKfycbwwh1YSnWCHFb5b8rwyURRJs6NVMw76fnlLUQoZRXbIAtcQ_tX5MSlF7u-0oYkjRQevnw/exec';                       // the Apps Script web app URL (ends in /exec); empty hides the leaderboard
-const BOARDS = /*@@BOARDS@@*/[];         // [[num, size, diff], ...] from puzzles.json, filled in by make_party.py build
+const BOARDS = /*@@BOARDS@@*/[];         // [[num, size, diff, set], ...] from puzzles*.json, filled in by make_party.py build
 const NAME_KEY = 'slither:name';
-const lbKey = () => PARTY ? 'p' + P.num : `free-${P.N}-${P.diff}`;
+const lbKey = () => PARTY ? (P.set || 'p') + P.num : `free-${P.N}-${P.diff}`;
+const SET_NAME = { '': 'Party boards', ph: 'Philippines boards' };
 const pad2 = n => String(n).padStart(2, '0');
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -402,12 +407,15 @@ async function postScore() {
 function openLeaderboard() {
   const sel = $('lbBoard');
   if (!sel.options.length) {
-    const party = document.createElement('optgroup'), free = document.createElement('optgroup');
-    party.label = 'Party boards'; free.label = 'Free play';
-    for (const [n, size, d] of BOARDS) party.append(new Option(`Puzzle #${n} · ${size}×${size} ${DIFF_NAME[d]}`, 'p' + n));
+    const groups = {}, free = document.createElement('optgroup');
+    free.label = 'Free play';
+    for (const [n, size, d, set = ''] of BOARDS) {
+      if (!groups[set]) { groups[set] = document.createElement('optgroup'); groups[set].label = SET_NAME[set] || set; }
+      groups[set].append(new Option(`Puzzle #${n} · ${size}×${size} ${DIFF_NAME[d]}`, (set || 'p') + n));
+    }
     for (const size of [5, 7, 10]) for (const d of ['easy', 'normal', 'hard'])
       free.append(new Option(`Free play · ${size}×${size} ${DIFF_NAME[d]}`, `free-${size}-${d}`));
-    sel.append(party, free);
+    sel.append(...Object.values(groups), free);
   }
   if (P && P.diff) sel.value = lbKey();
   $('lbDate').innerHTML = '';             // a fresh open starts on today

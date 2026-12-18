@@ -12,7 +12,7 @@
 // so the URL stays the same.
 
 const SHEET = 'Scores';
-const BOARD_RE = /^(p([1-9]|1[0-9]|20)|free-(5|7|10)-(easy|normal|hard))$/;
+const BOARD_RE = /^(p([1-9]|1[0-9]|20)|ph([1-9]|10)|free-(5|7|10)-(easy|normal|hard))$/;
 const DAY = 86400000;
 
 function sheet_() {
